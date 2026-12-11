@@ -11,7 +11,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Sans:opsz,wght@9..40,400..700&display=swap">
 <style>
-@font-face{font-family:Aspekta;src:url(ds/fonts/AspektaVF.woff2) format("woff2");font-weight:100 900;font-display:swap}
+@font-face{font-family:Aspekta;src:url(AspektaVF.woff2) format("woff2");font-weight:100 900;font-display:swap}
 :root,:root[data-theme=dark],:root[data-theme=light]{color-scheme:light;
 --claro:#e6f8fa;--turq:#5adce8;--esc:#07384d;--limao:#dceb15;--roxo:#715ed0;--rosa:#e046ca;--card:#d9f5f9;--acinz:#3c6776;
 --surface:#f5f9fa;--raised:#fff;--brand:#e6f8fa;--line:#d3dde1;--line2:#e7eef0;--ctl:#6b8590;--ink:#07384d;--muted:#4a6370;
@@ -74,6 +74,7 @@ main{padding:24px 28px 72px;max-width:1360px}
 </aside>
 <div>
  <div class="top">
+  <button class="burger" id="burger" aria-label="Abrir menu" aria-expanded="false"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
   <button class="cmdk" id="cmdk" aria-label="Buscar ou executar"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg><span>Buscar processo, parte ou ação</span><kbd>Ctrl K</kbd></button>
   <span class="spacer"></span>
   <span class="sim" id="sim"></span>
@@ -301,6 +302,41 @@ input[type=checkbox]{width:17px;height:17px;accent-color:var(--esc);cursor:point
 </style>
 
 <div id="entrar" hidden></div>
+<style>
+/* ficha e painel do escritório: cabeçalho e abas nunca encolhem */
+.dr>header{flex:none}.dr>.bd{flex:none}
+/* tabela de processos: coluna do número não estoura */
+#main table td:nth-child(2) .sub,#main table td .sub.ell{max-width:300px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#main table td{max-width:360px}
+/* gráfico de exposição: legenda embaixo, sem sobrepor */
+.donut{grid-template-columns:1fr;justify-items:center;gap:12px}
+.donut .legend{width:100%}
+.legend button{grid-template-columns:10px minmax(0,1fr) auto}
+.legend span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+/* selo "Novo" com contraste */
+.aviso .novo{background:var(--esc);color:var(--limao);font-size:11px;line-height:17px}
+/* celular e tablet: menu em gaveta */
+.burger{display:none;width:40px;height:40px;border-radius:800px;border:1px solid var(--line);background:#fff;color:var(--esc);place-items:center;cursor:pointer;flex:none}
+.tabsb button{flex:none}
+@media(max-width:980px){
+ .burger{display:grid}
+ .side{position:fixed!important;left:0;top:0;bottom:0;height:100vh!important;width:270px;flex-direction:column!important;align-items:stretch!important;padding:20px 12px 16px!important;border-right:1px solid var(--line)!important;border-bottom:0!important;z-index:70!important;transform:translateX(-105%);transition:transform .2s;box-shadow:var(--sh-lg)}
+ body.menu .side{transform:none}
+ body.menu::after{content:"";position:fixed;inset:0;background:rgba(7,56,77,.32);z-index:65}
+ .side .me{display:flex!important}.nav .grp,.logo small{display:block!important}
+ .nav{flex-direction:column!important;overflow:auto!important}
+ .nav a .t{display:inline!important}
+ .top{position:sticky!important;top:0;flex-wrap:nowrap!important;gap:8px}
+ .cmdk span,.cmdk kbd{display:none}.cmdk{flex:none;width:40px;padding:0;justify-content:center}
+ .sim select{max-width:150px}
+}
+@media(max-width:640px){
+ .hero .art{display:none}.hero .txt{max-width:100%}
+ .status span{display:none}
+ .kpis{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+</style>
+
 <style>
 /* mais respiro (pedido do jurídico: painel menos poluído) */
 main{padding-top:28px!important;padding-bottom:64px!important}
