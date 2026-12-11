@@ -16,6 +16,17 @@ const dia = s => s ? String(s).slice(0, 10) : '';
 const ms = s => s ? new Date(s).getTime() : 0;
 const nul = v => (v === '' || v === undefined) ? null : v;
 const num = v => (v === '' || v == null) ? null : Number(v);
+// Texto vindo do Astrea/DJEN às vezes traz HTML: vira texto limpo, uma informação por linha.
+const ENT = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: ' ' };
+function limpar(t) {
+  if (!t) return '';
+  return String(t)
+    .replace(/<br\s*\/?>/gi, '\n').replace(/<\/(p|div|li)>/gi, '\n').replace(/<[^>]+>/g, '')
+    .replace(/&(#\d+|#x[0-9a-f]+|\w+);/gi, (m, e) => e[0] === '#' ? String.fromCharCode(e[1].toLowerCase() === 'x' ? parseInt(e.slice(2), 16) : +e.slice(1)) : (ENT[e.toLowerCase()] ?? m))
+    .replace(/\|?\s*comunicacao_id:\s*\d+\s*\|?/gi, '')
+    .replace(/\s+(Parte:|Advogado:|Classe:|Conteúdo:|Inteiro teor:|Órgão:|Processo:|Data de disponibilização:|Tipo de comunicação:|Meio:)/g, '\n$1')
+    .split('\n').map(l => l.replace(/[ \t]+/g, ' ').trim()).filter(Boolean).join('\n');
+}
 
 // ---------- mapeamentos banco <-> telas ----------
 const ST_CUSTA = { solicitada: 'Solicitada', a_pagar: 'A pagar', paga: 'Pago', a_reembolsar: 'A reembolsar', cancelada: 'Cancelada' };
@@ -30,12 +41,12 @@ function procDoBanco(r) {
   const seg = r.segmento, tr = r.tribunal;
   const progBase = r.polo === 'ativo' ? (r.chance_recuperacao || '') : (r.prognostico_por_regra ? '' : (r.prognostico || ''));
   return {
-    id: r.id, numero: r.numero_cnj + (r.incidente ? ' · ' + r.incidente : ''), parte: r.parte_contraria || '', papel: r.papel_origem || '',
+    id: r.id, numero: r.numero_cnj + (r.incidente ? ' · ' + r.incidente : ''), parte: limpar(r.parte_contraria), papel: r.papel_origem || '',
     polo: r.polo || 'revisar', acao: r.acao || r.classe || '', distribuicao: dia(r.distribuido_em), obs: r.fase || '',
     indice: r.indice || '', original: +r.valor_original || 0, envolvido: +r.valor_envolvido || 0, provisaoAstrea: +r.valor_debito_multa || 0,
     causa: +r.valor_causa || 0, causaCorr: +r.valor_causa_corrigido || 0, condenacao: +r.valor_condenacao || 0, condData: dia(r.data_base_condenacao),
     baseData: dia(r.data_base) || dia(r.distribuido_em), resultado: r.resultado || '',
-    ultData: dia(r.ultimo_andamento_em), ultDesc: r.ultimo_andamento || '', url: r.url_tribunal || '', vara: r.vara || '', foro: r.foro || '',
+    ultData: dia(r.ultimo_andamento_em), ultDesc: limpar(r.ultimo_andamento), url: r.url_tribunal || '', vara: r.vara || '', foro: r.foro || '',
     tribunal: seg != null && tr != null ? `${seg}.${String(tr).padStart(2, '0')}` : '', ano: r.ano_distribuicao || +String(r.numero_cnj || '').slice(11, 15) || '',
     marca: r.titular === 'cristina' ? 'cristina' : '', classificacao: r.classificacao_origem || '', prognosticoAstrea: progBase,
     esc: r.escritorio_id || '', jurosAm: +r.juros_am || 0, multaPct: +r.multa_pct || 0, nota: r.nota || '', novo: r.a_revisar && r.origem === 'publicacao',
@@ -59,7 +70,7 @@ const PROC_W = {
 const pubDoBanco = r => ({
   id: r.id, numero: r.numero_cnj || '', tribunal: r.tribunal_sigla || '', orgao: r.orgao || '', disp: dia(r.disponibilizada_em),
   partes: r.destinatarios || '', tipo: r.tipo_ato || r.tipo_comunicacao || '', providencia: r.providencia || '', dias: r.prazo_dias || 0,
-  cont: r.contagem || 'uteis', urgencia: r.urgente ? 'alta' : 'normal', resumo: r.resumo || '', texto: r.texto || '',
+  cont: r.contagem || 'uteis', urgencia: r.urgente ? 'alta' : 'normal', resumo: r.resumo || '', texto: limpar(r.texto),
   status: ST_PUB[r.status] || 'revisar', criado: ms(r.criado_em), proc: r.processo_id || '', link: r.link || '',
 });
 const prazoDoBanco = r => ({
@@ -87,6 +98,7 @@ const acordoDoBanco = r => ({ id: r.id, proc: r.processo_id, faixa: r.faixa, bas
 const parcDoBanco = r => ({ id: r.id, ac: r.acordo_id, n: r.numero, venc: dia(r.vencimento), valor: +r.valor, pago: dia(r.pago_em) });
 const dividaDoBanco = r => ({ id: r.id, cliente: r.cliente, doc: r.documento || '', contrato: r.contrato || '', valor: +r.valor_original, base: dia(r.data_base), indice: r.indice || '', juros: +r.juros_am || 0, multa: +r.multa_pct || 0, regra: r.regra_origem, situacao: r.situacao, proc: r.processo_id || '' });
 
+const TABELA = { processos: 'processo', publicacoes: 'publicação', prazos: 'prazo', demandas: 'demanda', mensagens: 'mensagem', custas: 'custa', acordos: 'acordo', acordo_parcelas: 'parcela', dividas: 'dívida', escritorios: 'escritório', parametros: 'configuração', fechamentos: 'fechamento', perfis: 'acesso', convites: 'convite', pessoas_escritorio: 'pessoa do escritório', feriados: 'feriado', permissoes: 'permissão' };
 // ---------- carga ----------
 let ME = null, INTERNO = true, CONVITES = [];
 const knownIds = {};
@@ -122,7 +134,7 @@ async function carregar() {
   const idxObj = {}; idx.forEach(r => { (idxObj[r.indice] ||= { serie: {} }).serie[dia(r.mes).slice(0, 7)] = +r.variacao_pct; });
   const perfisAtivos = perfis.filter(p => p.ativo);
   const emailsAtivos = new Set(perfisAtivos.map(p => p.email));
-  const names = Object.fromEntries(perfis.map(p => [p.id, p.nome]));
+  const names = { robo: 'Robô (automático)', ...Object.fromEntries(perfis.map(p => [p.id, p.nome])) };
   const db = {
     proc: {}, cust: {}, esc: {},
     pubs: byObj(pubs, pubDoBanco), prazos: byObj(prazos, prazoDoBanco), dem: byObj(dems, demDoBanco),
@@ -131,7 +143,10 @@ async function carregar() {
     fech: Object.fromEntries(fechs.map(f => [dia(f.mes).slice(0, 7), { prov: +f.provavel, poss: +f.possivel, rem: +f.remoto, sem: +f.sem_prognostico, recV: +f.a_recuperar_vulp, recC: +f.a_recuperar_cristina, sucumb: +f.risco_sucumbencia, at: ms(f.fechado_em), by: f.fechado_por }])),
     perfis: Object.fromEntries(perfisAtivos.map(p => [p.id, { papel: p.papel, esc: p.escritorio_id || '', at: ms(p.criado_em) }])),
     idx: idxObj,
-    audit: Object.fromEntries(aud.map(a => [String(a.id), { at: ms(a.em), by: a.usuario_id || '', papel: a.papel || '', col: a.tabela, id: a.registro_id, label: `${a.acao === 'INSERT' ? 'Criou' : a.acao === 'DELETE' ? 'Apagou' : 'Alterou'} ${a.tabela.replace(/_/g, ' ')}`, det: JSON.stringify(a.depois || a.antes || {}).slice(0, 240) }])),
+    audit: Object.fromEntries(aud.map(a => { const ac = String(a.acao).toLowerCase(); const camposMudados = ac === 'update' ? Object.keys(a.depois || {}).filter(k => k !== 'id') : [];
+      return [String(a.id), { at: ms(a.em), by: a.usuario_id || 'robo', papel: a.usuario_id ? (a.papel || '') : '', col: a.tabela, id: a.registro_id,
+        label: `${ac === 'insert' ? 'Criou' : ac === 'delete' ? 'Apagou' : 'Alterou'} ${TABELA[a.tabela] || a.tabela.replace(/_/g, ' ')}${camposMudados.length ? ': ' + camposMudados.join(', ') : ''}`,
+        det: ac === 'update' ? camposMudados.map(k => `${k}: ${JSON.stringify(a.antes?.[k] ?? null)} → ${JSON.stringify(a.depois?.[k] ?? null)}`).join(' · ').slice(0, 240) : JSON.stringify(a.depois || a.antes || {}).slice(0, 240) }]; })),
     pessoas: byObj(pessoas, r => ({ id: r.id, esc: r.escritorio_id, nome: r.nome, email: r.email || '', funcao: r.funcao || '', acesso: r.acesso === 'convidado' && emailsAtivos.has(r.email) ? 'ativo' : r.acesso, expira: dia(r.expira), convidadoEm: ms(r.convidado_em), removido: r.removido })),
     cfg: cfg.length ? { geral: { honor: Number(cfg[0].valor) } } : {},
   };
