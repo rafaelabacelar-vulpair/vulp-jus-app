@@ -69,6 +69,7 @@ const PROC_W = {
   condData: v => ({ data_base_condenacao: nul(v) }),
   parte: v => ({ parte_contraria: nul(v) }),
   acao: v => ({ acao: nul(v) }),
+  vara: v => ({ vara: nul(v) }),
 };
 const pubDoBanco = r => ({
   id: r.id, numero: r.numero_cnj || '', tribunal: r.tribunal_sigla || '', orgao: r.orgao || '', disp: dia(r.disponibilizada_em),

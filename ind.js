@@ -65,7 +65,7 @@
     // 1. Recebidos para ajuizamento
     const podeDiv = pode('dividas');
     const btnImp = podeDiv ? `<label class="btn p sm" style="cursor:pointer">Importar planilha de débitos<input type="file" accept=".xlsx,.xls" data-impdeb multiple hidden></label>` : '';
-    const s1 = `<section class="sect"><div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap"><h2>1. Recebidos do financeiro para ajuizamento</h2>${btnImp}</div>
+    const s1 = `<section class="sect"><div style="display:flex;justify-content:space-between;align-items:center;gap:16px;flex-wrap:wrap;margin-bottom:20px"><h2 style="margin:0">1. Recebidos do financeiro para ajuizamento</h2>${btnImp}</div>
       <div class="kpis" style="grid-template-columns:repeat(4,minmax(0,1fr))">
         <div class="kpi" style="cursor:default"><span>Recebidos</span><b>${div.length}</b><small>${mi(soma(div, d => d.total || d.valor))} em débitos atualizados</small></div>
         <div class="kpi" style="cursor:default"><span>Em análise</span><b>${div.filter(d => d.aj === 'em_analise' || d.aj === 'recebida').length}</b><small>ainda sem decisão</small></div>
