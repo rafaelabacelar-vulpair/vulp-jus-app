@@ -53,6 +53,7 @@ function procDoBanco(r) {
     marca: r.titular === 'cristina' ? 'cristina' : '', classificacao: r.classificacao_origem || '', prognosticoAstrea: progBase,
     esc: r.escritorio_id || '', jurosAm: +r.juros_am || 0, multaPct: +r.multa_pct || 0, nota: r.nota || '', novo: r.a_revisar && r.origem === 'publicacao', criado: r.criado_em || '',
     seg: seg ?? null, uf: r.uf || '', assuntos: Array.isArray(r.assuntos) ? r.assuntos : [], causaPedir: r.causa_pedir || '', transito: dia(r.transito_em_julgado_em), encerrado: !!r.encerrado,
+    principal: r.principal_id || '', vinculo: r.vinculo || '',
   };
 }
 const PROC_W = {
@@ -66,6 +67,9 @@ const PROC_W = {
   jurosAm: v => ({ juros_am: +v || 0 }),
   multaPct: v => ({ multa_pct: +v || 0 }),
   condenacao: v => ({ valor_condenacao: num(v) }),
+  causa: v => ({ valor_causa: num(v), valor_causa_corrigido: null }),
+  principal: v => ({ principal_id: nul(v) }),
+  vinculo: v => ({ vinculo: nul(v) }),
   condData: v => ({ data_base_condenacao: nul(v) }),
   parte: v => ({ parte_contraria: nul(v) }),
   acao: v => ({ acao: nul(v) }),
@@ -104,7 +108,7 @@ const parcDoBanco = r => ({ id: r.id, ac: r.acordo_id, n: r.numero, venc: dia(r.
 const dividaDoBanco = r => ({ id: r.id, cliente: r.cliente, doc: r.documento || '', contrato: r.contrato || '', valor: +r.valor_original, base: dia(r.data_base), indice: r.indice || '', juros: +r.juros_am || 0, multa: +r.multa_pct || 0, regra: r.regra_origem, situacao: r.situacao, proc: r.processo_id || '', recebida: dia(r.recebida_em) || dia(r.criado_em), aj: r.status_ajuizamento || 'recebida', ajuizada: dia(r.ajuizada_em),
   filial: r.filial || '', calculo: dia(r.data_calculo), total: +r.total_debito || 0, itens: Array.isArray(r.itens) ? r.itens.length : 0, importacoes: r.importacoes || 0 });
 
-const CAMPO = { status: 'Situação', tipo_ato: 'Tipo de ato', tipo_comunicacao: 'Tipo de comunicação', resumo: 'Resumo', urgente: 'Urgente', conferir: 'Conferir', motivo_conferir: 'Motivo da conferência', texto: 'Texto', link: 'Link', processo_id: 'Processo', publicacao_id: 'Publicação', parte_contraria: 'Parte contrária', a_revisar: 'A revisar', encerrado: 'Encerrado', valor_causa: 'Valor da causa', recurso: 'Recurso', acao: 'Ação', chave: 'Parâmetro', usado_em: 'Usado em', expira_em: 'Expira em', numero_cnj: 'Processo', orgao: 'Órgão', destinatarios: 'Destinatários', empresa_cnpj: 'CNPJ', capturada_por: 'Capturada por', fase: 'Fase', classe: 'Classe', vara: 'Vara', polo: 'Polo', prognostico: 'Prognóstico', prognostico_por_regra: 'Prognóstico pela regra', chance_recuperacao: 'Chance de recuperação', escritorio_id: 'Escritório', nota: 'Anotação', indice: 'Índice', juros_am: 'Juros (% a.m.)', multa_pct: 'Multa (%)', valor_condenacao: 'Condenação', data_base_condenacao: 'Data-base', titular: 'Titular do crédito', descricao: 'Descrição', vencimento: 'Vencimento', revisada_por: 'Revisada por', revisada_em: 'Revisada em', cumprido_por: 'Cumprido por', cumprido_em: 'Cumprido em', papel: 'Perfil', ativo: 'Ativo', prazo_dias: 'Prazo (dias)', contagem: 'Contagem', disponibilizada_em: 'Disponibilizada', providencia: 'Providência', valor: 'Valor', pago_em: 'Pago em', prazo_fatal: 'Prazo fatal', mensagem: 'Mensagem', assunto: 'Assunto', resposta: 'Resposta', nome: 'Nome', email: 'E-mail', emails: 'E-mails', acesso: 'Acesso', causa_pedir: 'Causa de pedir', uf: 'UF', transito_em_julgado_em: 'Trânsito em julgado', recebido_em: 'Recebido em', status_ajuizamento: 'Ajuizamento', ajuizada_em: 'Ajuizada em', tipo: 'Tipo', origem: 'Origem' };
+const CAMPO = { principal_id: 'Processo principal', vinculo: 'Tipo de vínculo', status: 'Situação', tipo_ato: 'Tipo de ato', tipo_comunicacao: 'Tipo de comunicação', resumo: 'Resumo', urgente: 'Urgente', conferir: 'Conferir', motivo_conferir: 'Motivo da conferência', texto: 'Texto', link: 'Link', processo_id: 'Processo', publicacao_id: 'Publicação', parte_contraria: 'Parte contrária', a_revisar: 'A revisar', encerrado: 'Encerrado', valor_causa: 'Valor da causa', recurso: 'Recurso', acao: 'Ação', chave: 'Parâmetro', usado_em: 'Usado em', expira_em: 'Expira em', numero_cnj: 'Processo', orgao: 'Órgão', destinatarios: 'Destinatários', empresa_cnpj: 'CNPJ', capturada_por: 'Capturada por', fase: 'Fase', classe: 'Classe', vara: 'Vara', polo: 'Polo', prognostico: 'Prognóstico', prognostico_por_regra: 'Prognóstico pela regra', chance_recuperacao: 'Chance de recuperação', escritorio_id: 'Escritório', nota: 'Anotação', indice: 'Índice', juros_am: 'Juros (% a.m.)', multa_pct: 'Multa (%)', valor_condenacao: 'Condenação', data_base_condenacao: 'Data-base', titular: 'Titular do crédito', descricao: 'Descrição', vencimento: 'Vencimento', revisada_por: 'Revisada por', revisada_em: 'Revisada em', cumprido_por: 'Cumprido por', cumprido_em: 'Cumprido em', papel: 'Perfil', ativo: 'Ativo', prazo_dias: 'Prazo (dias)', contagem: 'Contagem', disponibilizada_em: 'Disponibilizada', providencia: 'Providência', valor: 'Valor', pago_em: 'Pago em', prazo_fatal: 'Prazo fatal', mensagem: 'Mensagem', assunto: 'Assunto', resposta: 'Resposta', nome: 'Nome', email: 'E-mail', emails: 'E-mails', acesso: 'Acesso', causa_pedir: 'Causa de pedir', uf: 'UF', transito_em_julgado_em: 'Trânsito em julgado', recebido_em: 'Recebido em', status_ajuizamento: 'Ajuizamento', ajuizada_em: 'Ajuizada em', tipo: 'Tipo', origem: 'Origem' };
 const VALOR = { revisar: 'a revisar', confirmada: 'confirmada (prazo criado)', sem_prazo: 'sem prazo', descartada: 'descartada', aberto: 'aberto', cumprido: 'cumprido', cancelado: 'cancelado', ativo: 'Vulp autora', passivo: 'Vulp ré', provavel: 'provável', possivel: 'possível', remoto: 'remoto', vulp: 'Vulp Air', cristina: 'Cristina', a_pagar: 'a pagar', paga: 'paga', solicitada: 'solicitada', admin: 'Administrador', juridico: 'Jurídico', escritorio: 'Escritório', leitura: 'Visualizador', uteis: 'dias úteis', corridos: 'dias corridos', true: 'sim', false: 'não' };
 let NOMES_UID = {}, NOMES_ESC = {};
 function resumoLinha(o) { return ['numero_cnj', 'descricao', 'nome', 'email', 'providencia', 'assunto', 'chave'].filter(k => o[k]).map(k => `${CAMPO[k] || ({ numero_cnj: 'Processo', chave: 'Parâmetro' })[k] || k}: ${o[k]}`).join(' · ').slice(0, 300); }
@@ -463,8 +467,20 @@ const fin = {
     const { error } = await sb.from('dividas').update(l).eq('id', id); if (error) throw error;
   },
 };
+// Relatório mensal dos trabalhistas (escritório do Dr. José): atualiza reclamante, risco, valores e fase.
+const trab = {
+  async aplicar(itens) {
+    let atualizados = 0, criados = 0; const erros = [];
+    for (const it of itens) {
+      const r = it.id ? await sb.from('processos').update(it.patch).eq('id', it.id)
+        : await sb.from('processos').insert({ ...it.patch, origem: 'relatorio_trabalhista' });
+      if (r.error) erros.push(`${it.numero}: ${r.error.message}`); else if (it.id) atualizados++; else criados++;
+    }
+    return { atualizados, criados, erros };
+  },
+};
 const VJ = window.VJ = {
-  sb, db, andamentos, convidar, cancelarConvite, sair, fin,
+  sb, db, andamentos, convidar, cancelarConvite, sair, fin, trab,
   get me() { return ME; }, get convites() { return CONVITES; },
   recarregar() { if (!recarregando) recarregando = new Promise(r => setTimeout(r, 400)).then(carregar).then(d => window.VJ_atualizar?.(d)).catch(e => console.error(e)).finally(() => { recarregando = null; }); return recarregando; },
 };

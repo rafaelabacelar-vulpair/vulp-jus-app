@@ -50,6 +50,8 @@
 
     const P = procs();
     const byId = Object.fromEntries(P.map(p => [p.id, p]));
+    // apensos (execução provisória, recursos...) somam no processo principal
+    const raiz = id => byId[id]?.principal && byId[byId[id].principal] ? byId[id].principal : id;
     const rec = F.dados.rec.filter(r => noAno(r.recebido_em) && byId[r.processo_id] && naEsfera(byId[r.processo_id]) && byId[r.processo_id].polo === 'ativo');
     const pag = F.dados.pag.filter(g => noAno(g.pago_em) && byId[g.processo_id] && naEsfera(byId[g.processo_id]) && byId[g.processo_id].polo === 'passivo');
     const perdas = pag.filter(g => g.tipo !== 'acordo'), acordos = pag.filter(g => g.tipo === 'acordo');
@@ -85,19 +87,19 @@
 
     // 3. Ranking da causa de pedir (Vulp ré)
     const rank = esf => {
-      const g = {}; P.filter(p => p.polo === 'passivo' && esfera(p) === esf && causaDe(p) !== 'Sem classificação').forEach(p => { const c = causaDe(p); (g[c] ??= { n: 0, v: 0 }); g[c].n++; g[c].v += p.v?.total || 0; });
+      const g = {}; P.filter(p => p.polo === 'passivo' && !p.principal && esfera(p) === esf && causaDe(p) !== 'Sem classificação').forEach(p => { const c = causaDe(p); (g[c] ??= { n: 0, v: 0 }); g[c].n++; g[c].v += p.v?.total || 0; });
       const L = Object.entries(g).sort((a, b) => b[1].n - a[1].n || b[1].v - a[1].v).slice(0, 10); const mx = L[0]?.[1].n || 1;
       return `<div class="card" style="padding:0"><h3 style="padding:16px 20px 0">${ESF[esf]}</h3>${L.length ? `<table><thead><tr><th>Causa de pedir</th><th class="n">Processos</th><th class="n">Em risco</th></tr></thead><tbody>${L.map(([c, x]) => `<tr><td>${esc(c)}<div style="height:6px;border-radius:3px;background:#5adce8;margin-top:6px;width:${Math.max(4, Math.round(x.n / mx * 100))}%"></div></td><td class="n">${x.n}</td><td class="n num">${mi(x.v)}</td></tr>`).join('')}</tbody></table>` : vazio('Sem processos')}</div>`;
     };
-    const semClass = P.filter(p => p.polo === 'passivo' && causaDe(p) === 'Sem classificação').length;
+    const semClass = P.filter(p => p.polo === 'passivo' && !p.principal && causaDe(p) === 'Sem classificação').length;
     const s3 = `<section class="sect"><h2>3. Ranking da causa de pedir (Vulp ré)</h2>
       <p class="mini" style="margin:-4px 0 10px">Vem dos assuntos que o tribunal registrou no DataJud. O jurídico pode ajustar na ficha do processo, aba Resultado.${semClass ? ` ${semClass} processo(s) ainda sem classificação: o robô completa ao passar pela carteira.` : ''}</p>
       <div class="grid g12" style="grid-template-columns:repeat(auto-fit,minmax(320px,1fr))">${(!F.esfera || F.esfera === 'trabalhista' ? rank('trabalhista') : '')}${(!F.esfera || F.esfera === 'civel' ? rank('civel') : '')}</div></section>`;
 
     // 4. Valor perdido
     const cus = custas().filter(c => c.paga && c.proc && byId[c.proc] && byId[c.proc].polo === 'passivo' && naEsfera(byId[c.proc]) && noAno(c.pagamento || c.data));
-    const passivos = P.filter(p => p.polo === 'passivo' && naEsfera(p));
-    const perdaProc = passivos.map(p => ({ p, ...perdaDe(p, perdas.concat(acordos).filter(g => g.processo_id === p.id), cus.filter(c => c.proc === p.id)) }))
+    const passivos = P.filter(p => p.polo === 'passivo' && !p.principal && naEsfera(p));
+    const perdaProc = passivos.map(p => ({ p, ...perdaDe(p, perdas.concat(acordos).filter(g => raiz(g.processo_id) === p.id), cus.filter(c => raiz(c.proc) === p.id)) }))
       .map(x => (!F.ano || x.pagos || x.cus || (x.cond && String(x.p.transito || '').startsWith(F.ano))) ? x : { ...x, cond: 0, total: x.pagos + x.cus })
       .filter(x => x.total > 0);
     const tot = soma(perdaProc, x => x.total);
