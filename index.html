@@ -162,7 +162,7 @@ label.f textarea,textarea.in{height:auto;min-height:90px;resize:vertical}
 label.f .h{font-size:12.5px;font-weight:400;color:var(--muted)}
 fieldset{border:0;padding:0;margin:0;min-width:0}
 fieldset:disabled select,fieldset:disabled input,fieldset:disabled textarea{opacity:.6;cursor:not-allowed}
-.form{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,180px),1fr));gap:12px 14px;align-items:end}
+.form{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,180px),1fr));gap:12px 14px;align-items:end}.form.fx2{grid-template-columns:repeat(2,minmax(0,1fr));gap:16px 20px;align-items:start}.form .full{grid-column:1/-1}@media(max-width:640px){.form.fx2{grid-template-columns:1fr}}
 .list{display:flex;flex-direction:column}
 .item{display:flex;gap:12px;align-items:center;padding:11px 0;border-bottom:1px solid var(--line2)}
 .item:last-child{border-bottom:0}
