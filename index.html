@@ -313,6 +313,11 @@ input[type=checkbox]{width:17px;height:17px;accent-color:var(--esc);cursor:point
 .donut .legend{width:100%}
 .legend button{grid-template-columns:10px minmax(0,1fr) auto}
 .legend span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+/* topo com dois seletores: não espremer a busca */
+.sim{display:flex;gap:6px}.sim select{max-width:190px;text-overflow:ellipsis}.cmdk{min-width:180px}
+.cmdk span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.cmdk kbd{flex:none}
+/* agenda: quadro com rolagem e feriado inteiro no hover */
+.kb{grid-template-columns:repeat(4,minmax(220px,1fr))}
 /* selo "Novo" com contraste */
 .aviso .novo{background:var(--esc);color:var(--limao);font-size:11px;line-height:17px}
 /* celular e tablet: menu em gaveta */
@@ -381,5 +386,6 @@ details.mini summary{cursor:pointer}
 <script src="config.js"></script>
 <script src="vj.js"></script>
 <script src="proto.js"></script>
+<script src="ind.js"></script>
 </body>
 </html>

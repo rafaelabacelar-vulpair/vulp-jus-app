@@ -122,7 +122,7 @@ function abrirAvisos(){const at=avisosAtivos();const v=LS.get('vistos',{});$('#p
  at.forEach(a=>v[a.id]=Date.now());LS.set('vistos',v);sinoHTML()}
 
 /* ===================== NAVEGAÇÃO ===================== */
-const NAV_INT=[['Dia a dia'],['painel','Painel','home'],['agenda','Agenda','event'],['publicacoes','Publicações','news'],['processos','Processos','gavel'],['escritorios','Escritórios','group'],['Financeiro'],['custas','Custas','receipt'],['dividas','Dívidas e acordos','money'],['cessoes','Cessões','swap'],['Gestão'],['acessos','Acessos','shield'],['configuracoes','Configurações','tune'],['auditoria','Auditoria','hist']];
+const NAV_INT=[['Dia a dia'],['painel','Painel','home'],['indicadores','Indicadores','spark'],['agenda','Agenda','event'],['publicacoes','Publicações','news'],['processos','Processos','gavel'],['escritorios','Escritórios','group'],['Financeiro'],['custas','Custas','receipt'],['dividas','Dívidas e acordos','money'],['cessoes','Cessões','swap'],['Gestão'],['acessos','Acessos','shield'],['configuracoes','Configurações','tune'],['auditoria','Auditoria','hist']];
 const NAV_EXT=[['Portal do escritório'],['portal','Demandas','chat'],['meus','Meus processos','gavel'],['custas','Custas','receipt']];
 const navs=()=>(externo()?NAV_EXT:NAV_INT).filter(x=>x.length===1||(x[0]!=='auditoria'||pode('auditoria'))&&(x[0]!=='acessos'||pode('acessos')));
 const route=()=>{const h=location.hash.slice(1);const ok=navs().filter(v=>v.length>1).map(v=>v[0]);return ok.includes(h)?h:ok[0]};
@@ -136,7 +136,7 @@ function queue(){if(qd)return;qd=requestAnimationFrame(()=>{qd=0;const a=documen
 document.addEventListener('focusout',()=>setTimeout(()=>{if(pendingRender){const a=document.activeElement;if(!(a&&a.matches('input,textarea,select'))){pendingRender=false;render()}}},120));
 let lastRoute='';
 function render(){PC=null;navHTML();const r=route();if(location.hash.slice(1)!==r)history.replaceState(null,'','#'+r);const m=$('#main');const y=scrollY;
- m.innerHTML=({painel:vPainel,agenda:vAgenda,publicacoes:vPubs,processos:vProcs,escritorios:vEsc,custas:vCustas,dividas:vDividas,cessoes:vCessoes,acessos:vAcessos,configuracoes:vConfig,auditoria:vAudit,portal:vPortal,meus:vMeus}[r])();
+ m.innerHTML=({painel:vPainel,agenda:vAgenda,publicacoes:vPubs,processos:vProcs,escritorios:vEsc,custas:vCustas,dividas:vDividas,cessoes:vCessoes,acessos:vAcessos,configuracoes:vConfig,auditoria:vAudit,portal:vPortal,meus:vMeus,indicadores:()=>window.vInd?window.vInd():''}[r])();
  if(r===lastRoute)scrollTo(0,y);lastRoute=r;if(S.open)renderDrawer();if(S.escOpen)renderEsc();resolveNames();if(S.dbOn)checarNovos()}
 addEventListener('hashchange',()=>{render();scrollTo(0,0)});
 
@@ -268,7 +268,7 @@ function renderDrawer(){const p=byId(S.open);const D=$('#drawer');if(!p){D.inner
  const es=ESC();const t=S.openTab;const ro=!pode('processos');const vm=pode('valores');
  const pz=list('prazos').filter(z=>z.proc===p.id).sort((x,y)=>y.venc.localeCompare(x.venc));const dm=list('dem').filter(z=>z.proc===p.id);const cu=custas().filter(c=>String(c.numero||'').replace(/\D/g,'')===String(p.numero||'').split(' · ')[0].replace(/\D/g,''));const ac=list('acordos').filter(z=>z.proc===p.id);
  const opt=(v,l)=>l.map(([k,x])=>`<option value="${esc(k)}" ${v===k?'selected':''}>${esc(x)}</option>`).join('');const ces=[...new Set(['Cristina',...procs().filter(cedido).map(q=>q.titular)])];
- const tabs=[['resumo','Resumo'],['linha','Linha do tempo']].concat(vm?[['valores','Valores']]:[]).concat([['prazos',`Prazos · ${pz.filter(z=>z.status!=='cumprido').length}`],['demandas',`Escritório · ${dm.length}`],['custas',`Custas · ${cu.length}`]]).concat(p.polo==='ativo'&&vm?[['acordo','Acordo']]:[]);
+ const tabs=[['resumo','Resumo'],['linha','Linha do tempo']].concat(vm?[['valores','Valores']]:[]).concat([['prazos',`Prazos · ${pz.filter(z=>z.status!=='cumprido').length}`],['demandas',`Escritório · ${dm.length}`],['custas',`Custas · ${cu.length}`]]).concat(p.polo==='ativo'&&vm?[['acordo','Acordo']]:[]).concat(p.polo!=='revisar'&&vm&&!externo()?[['fin','Resultado']]:[]);
  let body='';
  if(t==='resumo')body=`${vm||!ro?`<section class="card"><h3>Classificação</h3><fieldset ${ro?'disabled':''}><div class="form">
   <label class="f">Polo da Vulp Air<select data-sv="polo">${opt(p.polo,[['passivo','Ré (passivo)'],['ativo','Autora (ativo)'],['revisar','A revisar']])}</select><span class="h">No Astrea: ${esc(p.papel||'–')}</span></label>
@@ -286,6 +286,7 @@ function renderDrawer(){const p=byId(S.open);const D=$('#drawer');if(!p){D.inner
  if(t==='demandas')body=`${pode('demandas')&&!externo()?`<section class="card"><h3>Nova demanda ao escritório</h3><form class="form" id="fDemP"><label class="f">Escritório<select name="esc" required>${opt(p.esc||'',es.map(e=>[e.id,e.nome]))}</select></label><label class="f">Assunto<input name="assunto" required value="Processo ${esc(p.numero)}"></label><label class="f">Responder até<input name="prazo" type="date"></label><label class="f" style="grid-column:1/-1">Orientação<textarea name="msg" required placeholder="O que o escritório precisa fazer"></textarea></label><button class="btn p">Enviar demanda</button></form></section>`:''}<section class="card" style="padding:2px 20px"><div class="list">${dm.length?dm.map(demItem).join(''):vazio('Nenhuma demanda')}</div></section>`;
  if(t==='custas')body=`<section class="card" style="padding:2px 20px"><div class="list">${cu.length?cu.map(c=>`<div class="item"><div class="w"><b>${esc(c.descricao||'Custa')}</b><span class="sub">${br(c.data)} · ${esc(c.origem)}</span></div><span class="num">${brl(c.valor)}</span>${stTag(c.status)}</div>`).join(''):vazio('Nenhuma custa')}</div></section>`;
  if(t==='acordo')body=acordoHTML(p,ac);
+ if(t==='fin')body=window.finHTML?window.finHTML(p,ro):'';
  const stPrev=(D.querySelector('.dr')&&D.dataset.open===S.open+':'+t)?D.querySelector('.dr').scrollTop:0;D.dataset.open=S.open+':'+t;D.innerHTML=`<div class="ov" data-close></div><aside class="dr" role="dialog" aria-modal="true" aria-label="Ficha do processo"><header><span class="deco" aria-hidden="true"><svg width="120" height="70"><rect x="0" y="0" width="56" height="84" rx="14" fill="#e6f8fa"/><path d="M0 52a24 24 0 0 1 24 24M0 36a40 40 0 0 1 40 40" fill="none" stroke="#fff" stroke-width="5"/><rect x="66" y="10" width="22" height="64" rx="11" fill="#5adce8"/></svg></span><button class="x" data-close aria-label="Fechar">${ic('close')}</button><p class="eb">${esc(TRIB[p.tribunal]||'')} · ${poloTxt(p)}${p.novo?' · novo, a completar':''}</p><h2 class="cnj" style="font-size:22px;font-family:var(--display)">${esc(p.numero)}</h2><p style="margin:2px 0 8px;font-size:14px;color:var(--muted)">${esc(p.parte)}</p><div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center">${situ(p)}${cedido(p)&&!externo()?`<span class="tag hl">Crédito cedido a ${esc(p.titular)}</span>`:''}${vm?`<span class="num" style="margin-left:auto">${brl(p.v.total)}</span>`:''}</div>
  <div class="tabs" role="tablist">${tabs.map(([k,l])=>`<button role="tab" aria-selected="${t===k}" data-tab="${k}">${l}</button>`).join('')}</div></header><div class="bd">${body}</div></aside>`;if(stPrev)D.querySelector('.dr').scrollTop=stPrev}
 function openProc(id){S.escOpen=null;S.open=id;S.openTab='resumo';S.ac=null;renderDrawer();if(!S.and[id])VJ.andamentos(id).then(a=>{S.and[id]=a;if(S.open===id)renderDrawer()}).catch(()=>{});document.body.style.overflow='hidden';setTimeout(()=>$('#drawer .x')?.focus(),30)}
@@ -523,4 +524,6 @@ document.addEventListener('click',async e=>{const t=e.target.closest('[data-sair
 document.addEventListener('submit',async e=>{const f=e.target;if(f.id!=='fConvite')return;e.preventDefault();e.stopImmediatePropagation();const v=Object.fromEntries(new FormData(f));
  if(v.papel==='escritorio'&&!v.esc){toast('Escolha o escritório');return}
  try{await VJ.convidar(v);toast('Convite criado. O e-mail sai em até 10 minutos.');f.reset();VJ.recarregar()}catch(err){toast('Não foi possível convidar: '+err.message)}},true);
+// usado por ind.js (indicadores e aba Resultado)
+window.VJP={S,procs,list,esc,brl,mi,br,vazio,pode,toast,queue,render,externo,custas};
 }

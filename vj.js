@@ -52,6 +52,7 @@ function procDoBanco(r) {
     sigla: r.tribunal_sigla || '', tribunal: seg != null && tr != null ? `${seg}.${String(tr).padStart(2, '0')}` : '', ano: r.ano_distribuicao || +String(r.numero_cnj || '').slice(11, 15) || '',
     marca: r.titular === 'cristina' ? 'cristina' : '', classificacao: r.classificacao_origem || '', prognosticoAstrea: progBase,
     esc: r.escritorio_id || '', jurosAm: +r.juros_am || 0, multaPct: +r.multa_pct || 0, nota: r.nota || '', novo: r.a_revisar && r.origem === 'publicacao', criado: r.criado_em || '',
+    seg: seg ?? null, uf: r.uf || '', assuntos: Array.isArray(r.assuntos) ? r.assuntos : [], causaPedir: r.causa_pedir || '', transito: dia(r.transito_em_julgado_em), encerrado: !!r.encerrado,
   };
 }
 const PROC_W = {
@@ -94,13 +95,15 @@ const custaDoBanco = r => ({
   id: r.id, data: dia(r.pago_em) || dia(r.criado_em), numero: r.numero_cnj || '', parte: r.parte || '', descricao: r.descricao || '',
   valor: +r.valor || 0, prazo: dia(r.prazo_fatal), status: ST_CUSTA[r.status] || 'Solicitada', guia: r.guia_path || '', comprovante: r.comprovante_path || '',
   obs: '', pagamento: dia(r.pago_em), origem: ORIG_CUSTA[r.origem] || r.origem || 'Sistema', esc: r.escritorio_id || '',
+  proc: r.processo_id || '', paga: r.status === 'paga',
 });
 const demDoBanco = r => ({ id: r.id, proc: r.processo_id, esc: r.escritorio_id, assunto: r.assunto, msg: r.mensagem, prazo: dia(r.responder_ate), status: r.status, resposta: r.resposta || '', at: ms(r.criado_em), by: r.criado_por || '' });
 const acordoDoBanco = r => ({ id: r.id, proc: r.processo_id, faixa: r.faixa, base: +r.valor_base, desc: +r.desconto_pct, parc: r.parcelas, total: +r.valor_total, fora: r.fora_da_alcada, status: ST_AC[r.status] || r.status, aprovadoPor: r.aprovado_por || '', aprovadoEm: ms(r.aprovado_em), at: ms(r.criado_em), by: r.criado_por || '' });
 const parcDoBanco = r => ({ id: r.id, ac: r.acordo_id, n: r.numero, venc: dia(r.vencimento), valor: +r.valor, pago: dia(r.pago_em) });
-const dividaDoBanco = r => ({ id: r.id, cliente: r.cliente, doc: r.documento || '', contrato: r.contrato || '', valor: +r.valor_original, base: dia(r.data_base), indice: r.indice || '', juros: +r.juros_am || 0, multa: +r.multa_pct || 0, regra: r.regra_origem, situacao: r.situacao, proc: r.processo_id || '' });
+const dividaDoBanco = r => ({ id: r.id, cliente: r.cliente, doc: r.documento || '', contrato: r.contrato || '', valor: +r.valor_original, base: dia(r.data_base), indice: r.indice || '', juros: +r.juros_am || 0, multa: +r.multa_pct || 0, regra: r.regra_origem, situacao: r.situacao, proc: r.processo_id || '', recebida: dia(r.recebida_em) || dia(r.criado_em), aj: r.status_ajuizamento || 'recebida', ajuizada: dia(r.ajuizada_em),
+  filial: r.filial || '', calculo: dia(r.data_calculo), total: +r.total_debito || 0, itens: Array.isArray(r.itens) ? r.itens.length : 0, importacoes: r.importacoes || 0 });
 
-const CAMPO = { status: 'Situação', tipo_ato: 'Tipo de ato', tipo_comunicacao: 'Tipo de comunicação', resumo: 'Resumo', urgente: 'Urgente', conferir: 'Conferir', motivo_conferir: 'Motivo da conferência', texto: 'Texto', link: 'Link', processo_id: 'Processo', publicacao_id: 'Publicação', parte_contraria: 'Parte contrária', a_revisar: 'A revisar', encerrado: 'Encerrado', valor_causa: 'Valor da causa', recurso: 'Recurso', acao: 'Ação', chave: 'Parâmetro', usado_em: 'Usado em', expira_em: 'Expira em', numero_cnj: 'Processo', orgao: 'Órgão', destinatarios: 'Destinatários', empresa_cnpj: 'CNPJ', capturada_por: 'Capturada por', fase: 'Fase', classe: 'Classe', vara: 'Vara', polo: 'Polo', prognostico: 'Prognóstico', prognostico_por_regra: 'Prognóstico pela regra', chance_recuperacao: 'Chance de recuperação', escritorio_id: 'Escritório', nota: 'Anotação', indice: 'Índice', juros_am: 'Juros (% a.m.)', multa_pct: 'Multa (%)', valor_condenacao: 'Condenação', data_base_condenacao: 'Data-base', titular: 'Titular do crédito', descricao: 'Descrição', vencimento: 'Vencimento', revisada_por: 'Revisada por', revisada_em: 'Revisada em', cumprido_por: 'Cumprido por', cumprido_em: 'Cumprido em', papel: 'Perfil', ativo: 'Ativo', prazo_dias: 'Prazo (dias)', contagem: 'Contagem', disponibilizada_em: 'Disponibilizada', providencia: 'Providência', valor: 'Valor', pago_em: 'Pago em', prazo_fatal: 'Prazo fatal', mensagem: 'Mensagem', assunto: 'Assunto', resposta: 'Resposta', nome: 'Nome', email: 'E-mail', emails: 'E-mails', acesso: 'Acesso' };
+const CAMPO = { status: 'Situação', tipo_ato: 'Tipo de ato', tipo_comunicacao: 'Tipo de comunicação', resumo: 'Resumo', urgente: 'Urgente', conferir: 'Conferir', motivo_conferir: 'Motivo da conferência', texto: 'Texto', link: 'Link', processo_id: 'Processo', publicacao_id: 'Publicação', parte_contraria: 'Parte contrária', a_revisar: 'A revisar', encerrado: 'Encerrado', valor_causa: 'Valor da causa', recurso: 'Recurso', acao: 'Ação', chave: 'Parâmetro', usado_em: 'Usado em', expira_em: 'Expira em', numero_cnj: 'Processo', orgao: 'Órgão', destinatarios: 'Destinatários', empresa_cnpj: 'CNPJ', capturada_por: 'Capturada por', fase: 'Fase', classe: 'Classe', vara: 'Vara', polo: 'Polo', prognostico: 'Prognóstico', prognostico_por_regra: 'Prognóstico pela regra', chance_recuperacao: 'Chance de recuperação', escritorio_id: 'Escritório', nota: 'Anotação', indice: 'Índice', juros_am: 'Juros (% a.m.)', multa_pct: 'Multa (%)', valor_condenacao: 'Condenação', data_base_condenacao: 'Data-base', titular: 'Titular do crédito', descricao: 'Descrição', vencimento: 'Vencimento', revisada_por: 'Revisada por', revisada_em: 'Revisada em', cumprido_por: 'Cumprido por', cumprido_em: 'Cumprido em', papel: 'Perfil', ativo: 'Ativo', prazo_dias: 'Prazo (dias)', contagem: 'Contagem', disponibilizada_em: 'Disponibilizada', providencia: 'Providência', valor: 'Valor', pago_em: 'Pago em', prazo_fatal: 'Prazo fatal', mensagem: 'Mensagem', assunto: 'Assunto', resposta: 'Resposta', nome: 'Nome', email: 'E-mail', emails: 'E-mails', acesso: 'Acesso', causa_pedir: 'Causa de pedir', uf: 'UF', transito_em_julgado_em: 'Trânsito em julgado', recebido_em: 'Recebido em', status_ajuizamento: 'Ajuizamento', ajuizada_em: 'Ajuizada em', tipo: 'Tipo', origem: 'Origem' };
 const VALOR = { revisar: 'a revisar', confirmada: 'confirmada (prazo criado)', sem_prazo: 'sem prazo', descartada: 'descartada', aberto: 'aberto', cumprido: 'cumprido', cancelado: 'cancelado', ativo: 'Vulp autora', passivo: 'Vulp ré', provavel: 'provável', possivel: 'possível', remoto: 'remoto', vulp: 'Vulp Air', cristina: 'Cristina', a_pagar: 'a pagar', paga: 'paga', solicitada: 'solicitada', admin: 'Administrador', juridico: 'Jurídico', escritorio: 'Escritório', leitura: 'Visualizador', uteis: 'dias úteis', corridos: 'dias corridos', true: 'sim', false: 'não' };
 let NOMES_UID = {}, NOMES_ESC = {};
 function resumoLinha(o) { return ['numero_cnj', 'descricao', 'nome', 'email', 'providencia', 'assunto', 'chave'].filter(k => o[k]).map(k => `${CAMPO[k] || ({ numero_cnj: 'Processo', chave: 'Parâmetro' })[k] || k}: ${o[k]}`).join(' · ').slice(0, 300); }
@@ -115,7 +118,7 @@ function valorLegivel(k, v) {
   return VALOR[String(v)] ?? (typeof v === 'object' ? JSON.stringify(v) : String(v));
 }
 const COL_PROTO = { processos: 'proc', publicacoes: 'pubs', prazos: 'prazos', demandas: 'dem', mensagens: 'msgs', custas: 'cust', escritorios: 'esc', pessoas_escritorio: 'pessoas', acordos: 'acordos', acordo_parcelas: 'parc', dividas: 'dividas', perfis: 'perfis', parametros: 'cfg', fechamentos: 'fech' };
-const TABELA = { indices_mensais: 'índice', processos: 'processo', publicacoes: 'publicação', prazos: 'prazo', demandas: 'demanda', mensagens: 'mensagem', custas: 'custa', acordos: 'acordo', acordo_parcelas: 'parcela', dividas: 'dívida', escritorios: 'escritório', parametros: 'configuração', fechamentos: 'fechamento', perfis: 'acesso', convites: 'convite', pessoas_escritorio: 'pessoa do escritório', feriados: 'feriado', permissoes: 'permissão' };
+const TABELA = { indices_mensais: 'índice', processos: 'processo', publicacoes: 'publicação', prazos: 'prazo', demandas: 'demanda', mensagens: 'mensagem', custas: 'custa', acordos: 'acordo', acordo_parcelas: 'parcela', dividas: 'dívida', escritorios: 'escritório', parametros: 'configuração', fechamentos: 'fechamento', perfis: 'acesso', convites: 'convite', pessoas_escritorio: 'pessoa do escritório', feriados: 'feriado', permissoes: 'permissão', recebimentos: 'recebimento', pagamentos: 'pagamento' };
 // ---------- carga ----------
 let ME = null, INTERNO = true, CONVITES = [];
 const knownIds = {};
@@ -408,8 +411,59 @@ async function entrar() {
 async function sair() { try { await sb.auth.signOut(); } catch (_) {} location.hash = ''; location.reload(); }
 
 let recarregando = null;
+// Indicadores: recebimentos (polo ativo), pagamentos (polo passivo) e classificação dos processos.
+const fin = {
+  async listar() {
+    const [rec, pag] = await Promise.all([
+      todos(sb.from('recebimentos').select('*').order('recebido_em', { ascending: false })),
+      todos(sb.from('pagamentos').select('*').order('pago_em', { ascending: false })),
+    ]);
+    return { rec, pag };
+  },
+  async inserir(tabela, o) {
+    if (!['recebimentos', 'pagamentos'].includes(tabela)) throw new Error('tabela inválida');
+    const { error } = await sb.from(tabela).insert(o); if (error) throw error;
+  },
+  async apagar(tabela, id) {
+    if (!['recebimentos', 'pagamentos'].includes(tabela)) throw new Error('tabela inválida');
+    const { error } = await sb.from(tabela).delete().eq('id', id); if (error) throw error;
+  },
+  async classificar(id, o) {
+    const l = {};
+    if ('causa' in o) l.causa_pedir = nul(o.causa);
+    if ('uf' in o) l.uf = /^[A-Z]{2}$/.test(o.uf || '') ? o.uf : null;
+    if ('transito' in o) l.transito_em_julgado_em = nul(o.transito);
+    if ('encerrado' in o) l.encerrado = !!o.encerrado;
+    const { error } = await sb.from('processos').update(l).eq('id', id); if (error) throw error;
+  },
+  // Planilha de Débitos do financeiro: um cliente por arquivo. Mesmo CPF/CNPJ = atualização da mesma dívida.
+  async importarDebito(d) {
+    const doc = String(d.documento || '').replace(/\D/g, '');
+    const { data: ex, error: e1 } = await sb.from('dividas').select('id, documento, importacoes');
+    if (e1) throw e1;
+    const atual = doc ? (ex || []).find(x => String(x.documento || '').replace(/\D/g, '') === doc) : null;
+    const l = {
+      cliente: d.cliente, documento: d.documento || null, filial: d.filial || null, valor_original: d.principal,
+      data_base: d.dataBase, regra_origem: 'contrato', indice: d.indexador || null, juros_am: d.jurosAm || 0, multa_pct: d.multaPct || 0,
+      honorarios_pct: d.honorariosPct ?? null, custas_previstas: d.custas ?? null, total_debito: d.total ?? null,
+      valor_atualizado: d.total ?? null, valor_atualizado_em: new Date().toISOString(), data_calculo: d.dataCalculo || null,
+      itens: d.itens, importada_em: new Date().toISOString(), origem: 'financeiro',
+    };
+    if (atual) {
+      const { error } = await sb.from('dividas').update({ ...l, importacoes: (atual.importacoes || 0) + 1 }).eq('id', atual.id);
+      if (error) throw error; return { atualizada: true };
+    }
+    const { error } = await sb.from('dividas').insert({ ...l, importacoes: 1, recebida_em: new Date().toISOString().slice(0, 10), status_ajuizamento: 'recebida' });
+    if (error) throw error; return { atualizada: false };
+  },
+  async ajuizamento(id, o) {
+    const l = { status_ajuizamento: o.aj };
+    if (o.aj === 'ajuizada') l.ajuizada_em = o.ajuizada || new Date().toISOString().slice(0, 10);
+    const { error } = await sb.from('dividas').update(l).eq('id', id); if (error) throw error;
+  },
+};
 const VJ = window.VJ = {
-  sb, db, andamentos, convidar, cancelarConvite, sair,
+  sb, db, andamentos, convidar, cancelarConvite, sair, fin,
   get me() { return ME; }, get convites() { return CONVITES; },
   recarregar() { if (!recarregando) recarregando = new Promise(r => setTimeout(r, 400)).then(carregar).then(d => window.VJ_atualizar?.(d)).catch(e => console.error(e)).finally(() => { recarregando = null; }); return recarregando; },
 };
