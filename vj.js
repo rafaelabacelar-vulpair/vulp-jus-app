@@ -54,7 +54,7 @@ function procDoBanco(r) {
     esc: r.escritorio_id || '', jurosAm: +r.juros_am || 0, multaPct: +r.multa_pct || 0, nota: r.nota || '', novo: r.a_revisar && r.origem === 'publicacao', criado: r.criado_em || '',
     seg: seg ?? null, uf: r.uf || '', assuntos: Array.isArray(r.assuntos) ? r.assuntos : [], causaPedir: r.causa_pedir || '', transito: dia(r.transito_em_julgado_em), encerrado: !!r.encerrado,
     principal: r.principal_id || '', vinculo: r.vinculo || '',
-    honorPct: +r.honorarios_sucumbencia_pct || 0, recTipo: r.reclamante_tipo || '', terceira: r.empresa_terceira || '',
+    honorPct: +r.honorarios_sucumbencia_pct || 0, recTipo: r.reclamante_tipo || '', terceira: r.empresa_terceira || '', doc: r.documento_parte || '',
   };
 }
 const PROC_W = {
@@ -107,8 +107,9 @@ const custaDoBanco = r => ({
   proc: r.processo_id || '', paga: r.status === 'paga', tipo: r.tipo || 'custa',
 });
 const demDoBanco = r => ({ id: r.id, proc: r.processo_id, esc: r.escritorio_id, assunto: r.assunto, msg: r.mensagem, prazo: dia(r.responder_ate), status: r.status, resposta: r.resposta || '', at: ms(r.criado_em), by: r.criado_por || '' });
-const acordoDoBanco = r => ({ id: r.id, proc: r.processo_id, faixa: r.faixa, base: +r.valor_base, desc: +r.desconto_pct, parc: r.parcelas, total: +r.valor_total, fora: r.fora_da_alcada, status: ST_AC[r.status] || r.status, aprovadoPor: r.aprovado_por || '', aprovadoEm: ms(r.aprovado_em), at: ms(r.criado_em), by: r.criado_por || '' });
-const parcDoBanco = r => ({ id: r.id, ac: r.acordo_id, n: r.numero, venc: dia(r.vencimento), valor: +r.valor, pago: dia(r.pago_em) });
+const acordoDoBanco = r => ({ id: r.id, proc: r.processo_id, faixa: r.faixa, base: +r.valor_base, desc: +r.desconto_pct, parc: r.parcelas, total: +r.valor_total, fora: r.fora_da_alcada, status: ST_AC[r.status] || r.status, aprovadoPor: r.aprovado_por || '', aprovadoEm: ms(r.aprovado_em), at: ms(r.criado_em), by: r.criado_por || '',
+  forma: r.forma_pagamento || (r.parcelas > 1 ? 'parcelado' : 'a_vista'), dia: r.dia_vencimento || null, ultVenc: dia(r.ultimo_vencimento), origem: r.origem || 'sistema', devedor: r.devedor || '', docDev: r.documento || '', nota: r.nota || '', chave: r.chave || '' });
+const parcDoBanco = r => ({ id: r.id, ac: r.acordo_id, n: r.numero, venc: dia(r.vencimento), valor: +r.valor, pago: dia(r.pago_em), valorPago: r.valor_pago == null ? null : +r.valor_pago });
 const dividaDoBanco = r => ({ id: r.id, cliente: r.cliente, doc: r.documento || '', contrato: r.contrato || '', valor: +r.valor_original, base: dia(r.data_base), indice: r.indice || '', juros: +r.juros_am || 0, multa: +r.multa_pct || 0, regra: r.regra_origem, situacao: r.situacao, proc: r.processo_id || '', recebida: dia(r.recebida_em) || dia(r.criado_em), aj: r.status_ajuizamento || 'recebida', ajuizada: dia(r.ajuizada_em),
   filial: r.filial || '', calculo: dia(r.data_calculo), total: +r.total_debito || 0, itens: Array.isArray(r.itens) ? r.itens.length : 0, importacoes: r.importacoes || 0 });
 
@@ -484,6 +485,15 @@ const trab = {
     return { atualizados, criados, erros };
   },
 };
+// Histórico de acordos (planilha de recuperação de crédito): grava acordos e parcelas de uma vez.
+// Reimportar atualiza os mesmos acordos; parcela paga vira recebimento e acordo cumprido encerra o processo (no banco).
+const acordos = {
+  async importar(itens) {
+    const { data, error } = await sb.rpc('importar_acordos', { itens });
+    if (error) throw error;
+    return data;
+  },
+};
 // Cadastro manual pelo número CNJ (processo que os robôs não trouxeram). Tribunal e ano saem do número;
 // andamentos e parte contrária chegam depois pelo DataJud e pelo DJEN.
 async function novoProcesso(o) {
@@ -497,7 +507,7 @@ async function novoProcesso(o) {
   return id;
 }
 const VJ = window.VJ = {
-  sb, db, andamentos, convidar, cancelarConvite, sair, fin, trab, novoProcesso,
+  sb, db, andamentos, convidar, cancelarConvite, sair, fin, trab, novoProcesso, acordos,
   get me() { return ME; }, get convites() { return CONVITES; },
   recarregar() { if (!recarregando) recarregando = new Promise(r => setTimeout(r, 400)).then(carregar).then(d => window.VJ_atualizar?.(d)).catch(e => console.error(e)).finally(() => { recarregando = null; }); return recarregando; },
 };
