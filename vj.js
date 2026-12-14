@@ -16,6 +16,8 @@ const dia = s => s ? String(s).slice(0, 10) : '';
 const ms = s => s ? new Date(s).getTime() : 0;
 const nul = v => (v === '' || v === undefined) ? null : v;
 const num = v => (v === '' || v == null) ? null : Number(v);
+// Último andamento: sem links soltos e no máximo ~700 caracteres (o texto inteiro fica na publicação).
+const encurtar = t => { const x = String(t || '').replace(/^Inteiro teor:.*$/gim, '').replace(/https?:\/\/\S+/g, '').replace(/\n{2,}/g, '\n').trim(); return x.length > 700 ? x.slice(0, 700).replace(/\s+\S*$/, '') + '…' : x; };
 // Texto vindo do Astrea/DJEN às vezes traz HTML: vira texto limpo, uma informação por linha.
 const ENT = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: ' ' };
 function limpar(t) {
@@ -46,10 +48,10 @@ function procDoBanco(r) {
     indice: r.indice || '', original: +r.valor_original || 0, envolvido: +r.valor_envolvido || 0, provisaoAstrea: +r.valor_debito_multa || 0,
     causa: +r.valor_causa || 0, causaCorr: +r.valor_causa_corrigido || 0, condenacao: +r.valor_condenacao || 0, condData: dia(r.data_base_condenacao),
     baseData: dia(r.data_base) || dia(r.distribuido_em), resultado: r.resultado || '',
-    ultData: dia(r.ultimo_andamento_em), ultDesc: limpar(r.ultimo_andamento), url: r.url_tribunal || '', vara: r.vara || '', foro: r.foro || '',
+    ultData: dia(r.ultimo_andamento_em), ultDesc: encurtar(limpar(r.ultimo_andamento)), url: r.url_tribunal || '', vara: r.vara || '', foro: r.foro || '',
     sigla: r.tribunal_sigla || '', tribunal: seg != null && tr != null ? `${seg}.${String(tr).padStart(2, '0')}` : '', ano: r.ano_distribuicao || +String(r.numero_cnj || '').slice(11, 15) || '',
     marca: r.titular === 'cristina' ? 'cristina' : '', classificacao: r.classificacao_origem || '', prognosticoAstrea: progBase,
-    esc: r.escritorio_id || '', jurosAm: +r.juros_am || 0, multaPct: +r.multa_pct || 0, nota: r.nota || '', novo: r.a_revisar && r.origem === 'publicacao',
+    esc: r.escritorio_id || '', jurosAm: +r.juros_am || 0, multaPct: +r.multa_pct || 0, nota: r.nota || '', novo: r.a_revisar && r.origem === 'publicacao', criado: r.criado_em || '',
   };
 }
 const PROC_W = {
@@ -98,7 +100,7 @@ const acordoDoBanco = r => ({ id: r.id, proc: r.processo_id, faixa: r.faixa, bas
 const parcDoBanco = r => ({ id: r.id, ac: r.acordo_id, n: r.numero, venc: dia(r.vencimento), valor: +r.valor, pago: dia(r.pago_em) });
 const dividaDoBanco = r => ({ id: r.id, cliente: r.cliente, doc: r.documento || '', contrato: r.contrato || '', valor: +r.valor_original, base: dia(r.data_base), indice: r.indice || '', juros: +r.juros_am || 0, multa: +r.multa_pct || 0, regra: r.regra_origem, situacao: r.situacao, proc: r.processo_id || '' });
 
-const CAMPO = { status: 'Situação', polo: 'Polo', prognostico: 'Prognóstico', prognostico_por_regra: 'Prognóstico pela regra', chance_recuperacao: 'Chance de recuperação', escritorio_id: 'Escritório', nota: 'Anotação', indice: 'Índice', juros_am: 'Juros (% a.m.)', multa_pct: 'Multa (%)', valor_condenacao: 'Condenação', data_base_condenacao: 'Data-base', titular: 'Titular do crédito', descricao: 'Descrição', vencimento: 'Vencimento', revisada_por: 'Revisada por', revisada_em: 'Revisada em', cumprido_por: 'Cumprido por', cumprido_em: 'Cumprido em', papel: 'Perfil', ativo: 'Ativo', prazo_dias: 'Prazo (dias)', contagem: 'Contagem', disponibilizada_em: 'Disponibilizada', providencia: 'Providência', valor: 'Valor', pago_em: 'Pago em', prazo_fatal: 'Prazo fatal', mensagem: 'Mensagem', assunto: 'Assunto', resposta: 'Resposta', nome: 'Nome', email: 'E-mail', emails: 'E-mails', acesso: 'Acesso' };
+const CAMPO = { status: 'Situação', tipo_ato: 'Tipo de ato', tipo_comunicacao: 'Tipo de comunicação', resumo: 'Resumo', urgente: 'Urgente', conferir: 'Conferir', motivo_conferir: 'Motivo da conferência', texto: 'Texto', link: 'Link', processo_id: 'Processo', publicacao_id: 'Publicação', parte_contraria: 'Parte contrária', a_revisar: 'A revisar', encerrado: 'Encerrado', valor_causa: 'Valor da causa', recurso: 'Recurso', acao: 'Ação', chave: 'Parâmetro', usado_em: 'Usado em', expira_em: 'Expira em', numero_cnj: 'Processo', orgao: 'Órgão', destinatarios: 'Destinatários', empresa_cnpj: 'CNPJ', capturada_por: 'Capturada por', fase: 'Fase', classe: 'Classe', vara: 'Vara', polo: 'Polo', prognostico: 'Prognóstico', prognostico_por_regra: 'Prognóstico pela regra', chance_recuperacao: 'Chance de recuperação', escritorio_id: 'Escritório', nota: 'Anotação', indice: 'Índice', juros_am: 'Juros (% a.m.)', multa_pct: 'Multa (%)', valor_condenacao: 'Condenação', data_base_condenacao: 'Data-base', titular: 'Titular do crédito', descricao: 'Descrição', vencimento: 'Vencimento', revisada_por: 'Revisada por', revisada_em: 'Revisada em', cumprido_por: 'Cumprido por', cumprido_em: 'Cumprido em', papel: 'Perfil', ativo: 'Ativo', prazo_dias: 'Prazo (dias)', contagem: 'Contagem', disponibilizada_em: 'Disponibilizada', providencia: 'Providência', valor: 'Valor', pago_em: 'Pago em', prazo_fatal: 'Prazo fatal', mensagem: 'Mensagem', assunto: 'Assunto', resposta: 'Resposta', nome: 'Nome', email: 'E-mail', emails: 'E-mails', acesso: 'Acesso' };
 const VALOR = { revisar: 'a revisar', confirmada: 'confirmada (prazo criado)', sem_prazo: 'sem prazo', descartada: 'descartada', aberto: 'aberto', cumprido: 'cumprido', cancelado: 'cancelado', ativo: 'Vulp autora', passivo: 'Vulp ré', provavel: 'provável', possivel: 'possível', remoto: 'remoto', vulp: 'Vulp Air', cristina: 'Cristina', a_pagar: 'a pagar', paga: 'paga', solicitada: 'solicitada', admin: 'Administrador', juridico: 'Jurídico', escritorio: 'Escritório', leitura: 'Visualizador', uteis: 'dias úteis', corridos: 'dias corridos', true: 'sim', false: 'não' };
 let NOMES_UID = {}, NOMES_ESC = {};
 function resumoLinha(o) { return ['numero_cnj', 'descricao', 'nome', 'email', 'providencia', 'assunto', 'chave'].filter(k => o[k]).map(k => `${CAMPO[k] || ({ numero_cnj: 'Processo', chave: 'Parâmetro' })[k] || k}: ${o[k]}`).join(' · ').slice(0, 300); }
@@ -106,11 +108,14 @@ function valorLegivel(k, v) {
   if (v === null || v === undefined || v === '') return 'vazio';
   if (k === 'escritorio_id') return NOMES_ESC[v] || 'outro escritório';
   if (/_por$/.test(k)) return NOMES_UID[v] || 'alguém';
+  if (/(_id|^id|hash)$/.test(k) && typeof v === 'string' && v.length > 20) return 'vinculado';
+  if (k === 'texto' && typeof v === 'string') return v.length > 60 ? v.slice(0, 60) + '…' : v;
   if (/_em$|^vencimento$|^prazo_fatal$|^data_base/.test(k) && typeof v === 'string') { const d = v.slice(0, 10).split('-'); return d.length === 3 ? `${d[2]}/${d[1]}/${d[0]}` : v; }
   if (typeof v === 'number' && /valor|condenacao/.test(k)) return v.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
   return VALOR[String(v)] ?? (typeof v === 'object' ? JSON.stringify(v) : String(v));
 }
-const TABELA = { processos: 'processo', publicacoes: 'publicação', prazos: 'prazo', demandas: 'demanda', mensagens: 'mensagem', custas: 'custa', acordos: 'acordo', acordo_parcelas: 'parcela', dividas: 'dívida', escritorios: 'escritório', parametros: 'configuração', fechamentos: 'fechamento', perfis: 'acesso', convites: 'convite', pessoas_escritorio: 'pessoa do escritório', feriados: 'feriado', permissoes: 'permissão' };
+const COL_PROTO = { processos: 'proc', publicacoes: 'pubs', prazos: 'prazos', demandas: 'dem', mensagens: 'msgs', custas: 'cust', escritorios: 'esc', pessoas_escritorio: 'pessoas', acordos: 'acordos', acordo_parcelas: 'parc', dividas: 'dividas', perfis: 'perfis', parametros: 'cfg', fechamentos: 'fech' };
+const TABELA = { indices_mensais: 'índice', processos: 'processo', publicacoes: 'publicação', prazos: 'prazo', demandas: 'demanda', mensagens: 'mensagem', custas: 'custa', acordos: 'acordo', acordo_parcelas: 'parcela', dividas: 'dívida', escritorios: 'escritório', parametros: 'configuração', fechamentos: 'fechamento', perfis: 'acesso', convites: 'convite', pessoas_escritorio: 'pessoa do escritório', feriados: 'feriado', permissoes: 'permissão' };
 // ---------- carga ----------
 let ME = null, INTERNO = true, CONVITES = [];
 const knownIds = {};
@@ -160,7 +165,7 @@ async function carregar() {
     perfis: Object.fromEntries(perfisAtivos.map(p => [p.id, { papel: p.papel, esc: p.escritorio_id || '', at: ms(p.criado_em) }])),
     idx: idxObj,
     audit: Object.fromEntries(aud.map(a => { const ac = String(a.acao).toLowerCase(); const camposMudados = ac === 'update' ? Object.keys(a.depois || {}).filter(k => k !== 'id') : [];
-      return [String(a.id), { at: ms(a.em), by: a.usuario_id || 'robo', papel: a.usuario_id ? (a.papel || '') : '', col: a.tabela, id: a.registro_id,
+      return [String(a.id), { at: ms(a.em), by: a.usuario_id || 'robo', papel: a.usuario_id ? (a.papel || '') : '', col: COL_PROTO[a.tabela] || (TABELA[a.tabela] ? TABELA[a.tabela][0].toUpperCase() + TABELA[a.tabela].slice(1) : a.tabela), id: a.registro_id,
         label: `${ac === 'insert' ? 'Criou' : ac === 'delete' ? 'Apagou' : 'Alterou'} ${TABELA[a.tabela] || a.tabela.replace(/_/g, ' ')}${camposMudados.length ? ': ' + camposMudados.map(k => (CAMPO[k] || k).toLowerCase()).join(', ') : ''}`,
         det: ac === 'update' ? camposMudados.map(k => `${CAMPO[k] || k}: ${valorLegivel(k, a.antes?.[k])} → ${valorLegivel(k, a.depois?.[k])}`).join(' · ').slice(0, 300) : resumoLinha(a.depois || a.antes || {}) }]; })),
     pessoas: byObj(pessoas, r => ({ id: r.id, esc: r.escritorio_id, nome: r.nome, email: r.email || '', funcao: r.funcao || '', acesso: r.acesso === 'convidado' && emailsAtivos.has(r.email) ? 'ativo' : r.acesso, expira: dia(r.expira), convidadoEm: ms(r.convidado_em), removido: r.removido })),
