@@ -97,7 +97,7 @@
       <div class="grid g12" style="grid-template-columns:repeat(auto-fit,minmax(320px,1fr))">${(!F.esfera || F.esfera === 'trabalhista' ? rank('trabalhista') : '')}${(!F.esfera || F.esfera === 'civel' ? rank('civel') : '')}</div></section>`;
 
     // 4. Valor perdido
-    const cus = custas().filter(c => c.paga && c.proc && byId[c.proc] && byId[c.proc].polo === 'passivo' && naEsfera(byId[c.proc]) && noAno(c.pagamento || c.data));
+    const cus = custas().filter(c => c.paga && c.tipo !== 'deposito_recursal' && c.proc && byId[c.proc] && byId[c.proc].polo === 'passivo' && naEsfera(byId[c.proc]) && noAno(c.pagamento || c.data));
     const passivos = P.filter(p => p.polo === 'passivo' && !p.principal && naEsfera(p));
     const perdaProc = passivos.map(p => ({ p, ...perdaDe(p, perdas.concat(acordos).filter(g => raiz(g.processo_id) === p.id), cus.filter(c => raiz(c.proc) === p.id)) }))
       .map(x => (!F.ano || x.pagos || x.cus || (x.cond && String(x.p.transito || '').startsWith(F.ano))) ? x : { ...x, cond: 0, total: x.pagos + x.cus })
@@ -110,7 +110,7 @@
         <div class="kpi" style="cursor:default"><span>Cível · trabalhista</span><b style="font-size:20px">${mi(porEsf('civel'))} · ${mi(porEsf('trabalhista'))}</b><small>por esfera</small></div>
         <div class="kpi" style="cursor:default"><span>Pago em acordos</span><b>${mi(soma(acordos, g => g.valor))}</b><small>fora do valor perdido</small></div>
       </div>
-      <p class="mini">Soma a condenação atualizada, as custas pagas no processo (inclusive de recursos) e os honorários de sucumbência. As custas vêm das guias já cadastradas; a condenação, da ficha do processo quando ele está encerrado ou transitado.</p></section>`;
+      <p class="mini">Soma a condenação atualizada (com os honorários de sucumbência informados em %), as custas pagas no processo e as dos processos vinculados. Depósito recursal fica fora: é abatido da condenação. As custas vêm das guias já cadastradas; a condenação, da ficha do processo quando ele está encerrado ou transitado.</p></section>`;
 
     // 5. Valor médio de perda por estado (só processos com perda)
     const porUf = {};

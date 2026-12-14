@@ -54,6 +54,7 @@ function procDoBanco(r) {
     esc: r.escritorio_id || '', jurosAm: +r.juros_am || 0, multaPct: +r.multa_pct || 0, nota: r.nota || '', novo: r.a_revisar && r.origem === 'publicacao', criado: r.criado_em || '',
     seg: seg ?? null, uf: r.uf || '', assuntos: Array.isArray(r.assuntos) ? r.assuntos : [], causaPedir: r.causa_pedir || '', transito: dia(r.transito_em_julgado_em), encerrado: !!r.encerrado,
     principal: r.principal_id || '', vinculo: r.vinculo || '',
+    honorPct: +r.honorarios_sucumbencia_pct || 0, recTipo: r.reclamante_tipo || '', terceira: r.empresa_terceira || '',
   };
 }
 const PROC_W = {
@@ -69,6 +70,9 @@ const PROC_W = {
   condenacao: v => ({ valor_condenacao: num(v) }),
   causa: v => ({ valor_causa: num(v), valor_causa_corrigido: null }),
   principal: v => ({ principal_id: nul(v) }),
+  honorPct: v => ({ honorarios_sucumbencia_pct: v === '' || v == null || +v === 0 ? null : +v }),
+  recTipo: v => ({ reclamante_tipo: nul(v) }),
+  terceira: v => ({ empresa_terceira: nul(v) }),
   vinculo: v => ({ vinculo: nul(v) }),
   condData: v => ({ data_base_condenacao: nul(v) }),
   parte: v => ({ parte_contraria: nul(v) }),
@@ -100,7 +104,7 @@ const custaDoBanco = r => ({
   id: r.id, data: dia(r.pago_em) || dia(r.criado_em), numero: r.numero_cnj || '', parte: r.parte || '', descricao: r.descricao || '',
   valor: +r.valor || 0, prazo: dia(r.prazo_fatal), status: ST_CUSTA[r.status] || 'Solicitada', guia: r.guia_path || '', comprovante: r.comprovante_path || '',
   obs: '', pagamento: dia(r.pago_em), origem: ORIG_CUSTA[r.origem] || r.origem || 'Sistema', esc: r.escritorio_id || '',
-  proc: r.processo_id || '', paga: r.status === 'paga',
+  proc: r.processo_id || '', paga: r.status === 'paga', tipo: r.tipo || 'custa',
 });
 const demDoBanco = r => ({ id: r.id, proc: r.processo_id, esc: r.escritorio_id, assunto: r.assunto, msg: r.mensagem, prazo: dia(r.responder_ate), status: r.status, resposta: r.resposta || '', at: ms(r.criado_em), by: r.criado_por || '' });
 const acordoDoBanco = r => ({ id: r.id, proc: r.processo_id, faixa: r.faixa, base: +r.valor_base, desc: +r.desconto_pct, parc: r.parcelas, total: +r.valor_total, fora: r.fora_da_alcada, status: ST_AC[r.status] || r.status, aprovadoPor: r.aprovado_por || '', aprovadoEm: ms(r.aprovado_em), at: ms(r.criado_em), by: r.criado_por || '' });
@@ -237,6 +241,7 @@ const GRAVA = {
     if ('prazo' in p) l.prazo_fatal = nul(p.prazo); if ('guia' in p) l.guia_path = nul(p.guia); if ('comprovante' in p) l.comprovante_path = nul(p.comprovante);
     if ('status' in p) l.status = ST_CUSTA_R[p.status] || 'solicitada'; if ('pagamento' in p) l.pago_em = nul(p.pagamento);
     if ('esc' in p) l.escritorio_id = isUuid(p.esc) ? p.esc : null;
+    if ('tipo' in p) l.tipo = p.tipo === 'deposito_recursal' ? 'deposito_recursal' : 'custa';
     if (novo && !knownIds.cust?.has(id)) return ins('custas', { id, descricao: 'Custa', valor: 0, origem: p.origem === 'Escritório' ? 'escritorio' : 'sistema', solicitado_por: ME.id, ...l });
     await upd('custas', id, l);
   },
@@ -479,8 +484,20 @@ const trab = {
     return { atualizados, criados, erros };
   },
 };
+// Cadastro manual pelo número CNJ (processo que os robôs não trouxeram). Tribunal e ano saem do número;
+// andamentos e parte contrária chegam depois pelo DataJud e pelo DJEN.
+async function novoProcesso(o) {
+  const d = String(o.numero || '').replace(/\D/g, '');
+  if (d.length !== 20) throw new Error('o número CNJ tem 20 dígitos (0000000-00.0000.0.00.0000)');
+  const numero = `${d.slice(0, 7)}-${d.slice(7, 9)}.${d.slice(9, 13)}.${d.slice(13, 14)}.${d.slice(14, 16)}.${d.slice(16)}`;
+  const id = crypto.randomUUID();
+  const { error } = await sb.from('processos').insert({ id, numero_cnj: numero, tribunal_sigla: o.sigla || null, polo: o.polo || 'revisar',
+    parte_contraria: nul(o.parte), acao: nul(o.acao), escritorio_id: isUuid(o.esc) ? o.esc : null, origem: 'manual', a_revisar: false });
+  if (error) throw error;
+  return id;
+}
 const VJ = window.VJ = {
-  sb, db, andamentos, convidar, cancelarConvite, sair, fin, trab,
+  sb, db, andamentos, convidar, cancelarConvite, sair, fin, trab, novoProcesso,
   get me() { return ME; }, get convites() { return CONVITES; },
   recarregar() { if (!recarregando) recarregando = new Promise(r => setTimeout(r, 400)).then(carregar).then(d => window.VJ_atualizar?.(d)).catch(e => console.error(e)).finally(() => { recarregando = null; }); return recarregando; },
 };

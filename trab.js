@@ -58,7 +58,7 @@
       const C = {
         rte: col(x => x === 'RECLAMANTE'), proc: col(x => x === 'PROCESSO'), post: col(x => x.startsWith('VALOR POSTULADO')),
         cond: col(x => x.startsWith('VALOR CONDENACAO') || x.startsWith('VALOR SENTENCA')), risco: col(x => x === 'RISCO'),
-        fase: col(x => x.startsWith('FASE')), dist: col(x => x.startsWith('DATA DISTRIBUICAO')), vara: col(x => x === 'VARA'), comarca: col(x => x === 'COMARCA'),
+        fase: col(x => x.startsWith('FASE')), dist: col(x => x.startsWith('DATA DISTRIBUICAO')), vara: col(x => x === 'VARA'), comarca: col(x => x === 'COMARCA'), terc: col(x => x.startsWith('EMPRESA 3')),
       };
       const encerradosAba = norm(nome).includes('ENCERR');
       for (const l of L.slice(cab + 1)) {
@@ -68,7 +68,10 @@
         const risco = norm(l[C.risco]);
         const fase = faseLimpa(l[C.fase]);
         const vara = l[C.vara] != null && l[C.vara] !== '' ? (typeof l[C.vara] === 'number' ? `${l[C.vara]}ª Vara do Trabalho` : String(l[C.vara]).trim()) : '';
+        const terc = String(l[C.terc] ?? '').replace(/\s+/g, ' ').trim();
+        const recTipo = !terc ? null : /^EMPREGADO PROPRIO/.test(norm(terc)) ? 'proprio' : 'terceiro';
         linhas.push({
+          recTipo, terceira: recTipo === 'terceiro' ? terc : null,
           aba: nome, numeros, original: String(proc ?? '').replace(/\s+/g, ' ').trim(), original0: String(proc ?? ''), reclamante: nomeLimpo(rte),
           risco: RISCO[risco] ?? null, quitado: risco === 'QUITADO', postulado: dinheiro(l[C.post]), condenacao: dinheiro(l[C.cond]),
           fase, encerrado: encerradosAba || risco === 'QUITADO',
@@ -100,7 +103,7 @@
               id, numero_cnj: fmtCnj(n), ...(principal || !idPrincipal ? {} : { principal_id: idPrincipal, vinculo: tipo }), parte_contraria: r.reclamante || null, polo: 'passivo', prognostico: r.risco, acao: 'Reclamação trabalhista',
               valor_causa: principal ? r.postulado || null : null, valor_condenacao: principal && r.condenacao > 0 ? r.condenacao : null,
               data_base_condenacao: principal && r.condenacao > 0 ? dataBase : null, data_base: r.distribuicao, distribuido_em: r.distribuicao,
-              fase: r.fase || null, vara: r.vara || null,
+              fase: r.fase || null, vara: r.vara || null, reclamante_tipo: r.recTipo, empresa_terceira: r.terceira,
             },
             });
             if (principal) { idPrincipal = id; numPrincipal = fmtCnj(n); }
@@ -121,6 +124,11 @@
           if (r.fase && norm(r.fase) !== norm(p.obs)) { patch.fase = r.fase; itens.push(['Fase', p.obs || '–', r.fase]); }
         }
         if (!principal && idPrincipal && p.principal !== idPrincipal) { Object.assign(patch, { principal_id: idPrincipal, vinculo: tipo }); itens.push(['Vínculo', p.principal ? 'Outro processo' : 'Sem vínculo', `${VINC[tipo]} de ${numPrincipal}`]); }
+        if (r.recTipo && (r.recTipo !== p.recTipo || (r.terceira || '') !== (p.terceira || ''))) {
+          Object.assign(patch, { reclamante_tipo: r.recTipo, empresa_terceira: r.terceira });
+          const rot = (t, e) => t === 'proprio' ? 'Empregado próprio' : t === 'terceiro' ? `Empregado de ${e || 'prestador'} (Vulp subsidiária)` : 'Não informado';
+          itens.push(['Reclamante é', rot(p.recTipo, p.terceira), rot(r.recTipo, r.terceira)]);
+        }
         if (r.encerrado !== !!p.encerrado) { patch.encerrado = r.encerrado; itens.push(['Situação', p.encerrado ? 'Encerrado' : 'Em andamento', r.encerrado ? 'Encerrado' : 'Em andamento']); }
         if (itens.length) mud.push({ id: p.id, numero: p.numero, patch: { ...patch, a_revisar: false }, itens });
       });
