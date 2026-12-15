@@ -55,11 +55,7 @@
     const rec = F.dados.rec.filter(r => noAno(r.recebido_em) && byId[r.processo_id] && naEsfera(byId[r.processo_id]) && byId[r.processo_id].polo === 'ativo');
     const pag = F.dados.pag.filter(g => noAno(g.pago_em) && byId[g.processo_id] && naEsfera(byId[g.processo_id]) && byId[g.processo_id].polo === 'passivo');
     const perdas = pag.filter(g => g.tipo !== 'acordo'), acordos = pag.filter(g => g.tipo === 'acordo');
-    // acordos já registrados no sistema (parcelas pagas) também contam como recuperado
-    const acs = Object.fromEntries(list('acordos').map(a => [a.id, a]));
-    const parcRec = list('parc').filter(x => x.pago && noAno(x.pago) && acs[x.ac] && byId[acs[x.ac].proc] && byId[acs[x.ac].proc].polo === 'ativo' && naEsfera(byId[acs[x.ac].proc]))
-      .map(x => ({ processo_id: acs[x.ac].proc, valor: x.valor, recebido_em: x.pago, origem: 'acordo' }));
-    rec.push(...parcRec);
+    // parcelas de acordo pagas já chegam aqui como recebimentos (o banco cria um para cada parcela paga)
     const recVulp = rec.filter(r => !byId[r.processo_id].marca), recCed = rec.filter(r => byId[r.processo_id].marca);
     const div = list('dividas').filter(d => noAno(d.recebida));
     const aj = div.filter(d => d.aj === 'ajuizada');
