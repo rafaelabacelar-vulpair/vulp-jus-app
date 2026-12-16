@@ -27,6 +27,30 @@ button,input,select,textarea{font:inherit;color:inherit}
 .scroll{overflow-x:auto}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
+<style>
+/* Conversa em grupo por processo */
+.conv .convhd{display:flex;gap:12px;align-items:flex-start;justify-content:space-between;margin-bottom:4px}
+.conv .convhd b{display:block;font-size:13px}
+.conv .chat{max-height:52vh;overflow:auto;margin-top:8px}
+.chat .dia{align-self:center;font-size:11.5px;color:var(--muted);background:#fff;border:1px solid var(--line);border-radius:800px;padding:0 10px;margin:4px 0}
+.bub .aut{display:block;font-size:12px;font-weight:600;color:var(--esc);margin-bottom:2px}
+.bub .aut i{font-style:normal;font-weight:400;color:var(--muted)}
+.bub.ext{background:#fff;border-left:3px solid var(--turq)}
+.ref{display:block;border-left:3px solid var(--esc);background:var(--surface);border-radius:6px;padding:6px 10px;margin:2px 0 6px;font-size:13px;line-height:18px;white-space:pre-wrap}
+.ref b{display:block;font-weight:600}
+.ref .clip{-webkit-line-clamp:4;color:var(--muted)}
+.bub .cob{margin-top:6px;font-size:12.5px;padding:3px 8px;border-radius:6px;white-space:normal}
+.bub .cob.warn{background:var(--warn-s);color:var(--warn)}.bub .cob.err{background:var(--err-s);color:var(--err)}.bub .cob.ok{background:var(--ok-s);color:var(--ok)}
+.bub .cob .lnk{font-size:12.5px;margin-left:6px}
+.convform{display:flex;flex-direction:column;gap:8px;margin-top:12px}
+.convform textarea{min-height:64px;resize:vertical}
+.convopts{display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap}
+.convopts .in{height:32px;width:auto;display:inline-block;margin-left:6px}
+.convit{width:100%;text-align:left;background:none;border:0;cursor:pointer;font:inherit;color:inherit}
+.convit .av{background:var(--surface);color:var(--esc);border:0}
+.convit .av.on{background:var(--rosa);color:#fff}
+.convit .sub{display:block}
+</style>
 </head>
 <body>
 <style>
@@ -389,5 +413,6 @@ details.mini summary{cursor:pointer}
 <script src="ind.js"></script>
 <script src="trab.js"></script>
 <script src="acd.js"></script>
+<script src="conv.js"></script>
 </body>
 </html>

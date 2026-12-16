@@ -31,9 +31,10 @@ function limpar(t) {
 }
 
 // ---------- mapeamentos banco <-> telas ----------
-const ST_CUSTA = { solicitada: 'Solicitada', a_pagar: 'A pagar', paga: 'Pago', a_reembolsar: 'A reembolsar', cancelada: 'Cancelada' };
+// Etapas como na planilha do financeiro: Solicitada (formulário) → Pendente → Lançado no Bimer → Pago.
+const ST_CUSTA = { solicitada: 'Solicitada', a_pagar: 'Pendente', lancada_bimer: 'Lançado no Bimer', paga: 'Pago', a_reembolsar: 'A reembolsar', cancelada: 'Cancelada' };
 const ST_CUSTA_R = Object.fromEntries(Object.entries(ST_CUSTA).map(([k, v]) => [v, k]));
-const ORIG_CUSTA = { gestao_planilha: 'Gestão de custas', formulario: 'Formulário', sistema: 'Sistema', escritorio: 'Escritório' };
+const ORIG_CUSTA = { gestao_planilha: 'Gestão de custas', formulario: 'Formulário', planilha: 'Planilha do financeiro', sistema: 'Sistema', escritorio: 'Escritório' };
 const ST_PUB = { revisar: 'revisar', confirmada: 'confirmada', sem_prazo: 'semprazo', descartada: 'descartada' };
 const ST_PUB_R = { revisar: 'revisar', confirmada: 'confirmada', semprazo: 'sem_prazo', descartada: 'descartada' };
 const ST_AC = { proposta: 'proposta', aprovada_diretoria: 'aprovado', aceita: 'aceito', recusada: 'recusado', cumprida: 'cumprido', descumprida: 'descumprido' };
@@ -105,6 +106,7 @@ const custaDoBanco = r => ({
   valor: +r.valor || 0, prazo: dia(r.prazo_fatal), status: ST_CUSTA[r.status] || 'Solicitada', guia: r.guia_path || '', comprovante: r.comprovante_path || '',
   obs: '', pagamento: dia(r.pago_em), origem: ORIG_CUSTA[r.origem] || r.origem || 'Sistema', esc: r.escritorio_id || '',
   proc: r.processo_id || '', paga: r.status === 'paga', tipo: r.tipo || 'custa',
+  planilha: !!r.planilha_gestao_id, naGestao: !!r.planilha_gestao_id, doForm: !!r.planilha_form_id, obsFin: r.observacao || '',
 });
 const demDoBanco = r => ({ id: r.id, proc: r.processo_id, esc: r.escritorio_id, assunto: r.assunto, msg: r.mensagem, prazo: dia(r.responder_ate), status: r.status, resposta: r.resposta || '', at: ms(r.criado_em), by: r.criado_por || '' });
 const acordoDoBanco = r => ({ id: r.id, proc: r.processo_id, faixa: r.faixa, base: +r.valor_base, desc: +r.desconto_pct, parc: r.parcelas, total: +r.valor_total, fora: r.fora_da_alcada, status: ST_AC[r.status] || r.status, aprovadoPor: r.aprovado_por || '', aprovadoEm: ms(r.aprovado_em), at: ms(r.criado_em), by: r.criado_por || '',
@@ -141,25 +143,25 @@ async function paginado(tabela, sel, ordem) {
 async function carregar() {
   const opc = q => q.then(r => r, () => ({ data: [] }));
   const [procs, pubs, prazos, escs, custas, dems, msgs, acs, parcs, divs, fechs, perfis, idx, aud, pessoas, cfg, convs] = await Promise.all([
-    INTERNO ? paginado('processos', '*', 'numero_cnj') : paginado('v_escritorio_processos', '*', 'numero_cnj'),
-    INTERNO ? paginado('publicacoes', 'id,numero_cnj,tribunal_sigla,orgao,disponibilizada_em,destinatarios,tipo_ato,tipo_comunicacao,providencia,prazo_dias,contagem,urgente,resumo,texto,status,criado_em,processo_id,link', 'disponibilizada_em') : [],
+    paginado('processos', '*', 'numero_cnj'),   // o banco (RLS) entrega ao escritório só os processos dele
+    paginado('publicacoes', 'id,numero_cnj,tribunal_sigla,orgao,disponibilizada_em,destinatarios,tipo_ato,tipo_comunicacao,providencia,prazo_dias,contagem,urgente,resumo,texto,status,criado_em,processo_id,link', 'disponibilizada_em'),
     paginado('prazos', '*, processos(numero_cnj)', 'vencimento'),
     todos(sb.from('escritorios').select('*').order('nome')),
     paginado('custas', '*', 'criado_em'),
     todos(sb.from('demandas').select('*')),
     todos(sb.from('mensagens').select('*').order('criado_em')),
-    INTERNO ? todos(sb.from('acordos').select('*')) : [],
-    INTERNO ? todos(sb.from('acordo_parcelas').select('*')) : [],
-    INTERNO ? todos(sb.from('dividas').select('*')) : [],
+    todos(sb.from('acordos').select('*')),
+    todos(sb.from('acordo_parcelas').select('*')),
+    todos(sb.from('dividas').select('*')),
     INTERNO ? todos(sb.from('fechamentos').select('*')) : [],
     todos(sb.from('perfis').select('id,nome,email,papel,escritorio_id,ativo,criado_em')),
-    INTERNO ? paginado('indices_mensais', 'indice,mes,variacao_pct', 'mes') : [],
+    paginado('indices_mensais', 'indice,mes,variacao_pct', 'mes'),
     INTERNO ? Promise.all([
       opc(sb.from('auditoria').select('*').not('usuario_id', 'is', null).order('em', { ascending: false }).limit(500)),
       opc(sb.from('auditoria').select('*').is('usuario_id', null).order('em', { ascending: false }).limit(200)),
     ]).then(([a, b]) => [...(a.data || []), ...(b.data || [])]) : [],
-    INTERNO ? opc(sb.from('pessoas_escritorio').select('*')).then(r => r.data || []) : [],
-    INTERNO ? todos(sb.from('parametros').select('chave,valor').eq('chave', 'honorarios_sucumbencia_pct')) : [],
+    opc(sb.from('pessoas_escritorio').select('*')).then(r => r.data || []),
+    opc(sb.from('parametros').select('chave,valor').eq('chave', 'honorarios_sucumbencia_pct')).then(r => r.data || []),
     ME?.papel === 'admin' ? opc(sb.from('convites').select('*').is('usado_em', null)).then(r => r.data || []) : [],
   ]);
   CONVITES = convs;
@@ -506,8 +508,37 @@ async function novoProcesso(o) {
   if (error) throw error;
   return id;
 }
+// Conversa em grupo de cada processo (jurídico + escritório). Aviso de mensagem nova pelo próprio sistema.
+const msgDoBanco = r => ({ id: r.id, proc: r.processo_id, texto: r.texto, by: r.autor_id || '', nome: r.autor_nome || '', org: r.autor_org || '', at: ms(r.criado_em),
+  tipo: r.tipo || 'texto', refId: r.ref_id || '', refTitulo: r.ref_titulo || '', refTexto: r.ref_texto || '', retorno: dia(r.retorno_ate),
+  resolvida: ms(r.resolvida_em), resolvidaPor: r.resolvida_por || '', upd: r.atualizado_em });
+const conv = {
+  async listar() {
+    const [m, l] = await Promise.all([paginado('mensagens', '*', 'criado_em'), todos(sb.from('conversas_lidas').select('processo_id,lido_em'))]);
+    return { msgs: m.map(msgDoBanco), lidas: Object.fromEntries(l.map(x => [x.processo_id, ms(x.lido_em)])), ate: m.reduce((a, x) => (x.atualizado_em > a ? x.atualizado_em : a), '') };
+  },
+  async desde(ate) {
+    const d = await todos(sb.from('mensagens').select('*').gt('atualizado_em', ate || '1970-01-01').order('atualizado_em').limit(500));
+    return { msgs: d.map(msgDoBanco), ate: d.length ? d[d.length - 1].atualizado_em : ate };
+  },
+  async enviar(o) {
+    const { data, error } = await sb.from('mensagens').insert({ processo_id: o.proc, texto: o.texto, tipo: o.tipo || 'texto', ref_id: nul(o.refId),
+      ref_titulo: nul(o.refTitulo), ref_texto: nul(o.refTexto), retorno_ate: nul(o.retorno) }).select('*').single();
+    if (error) throw error; return msgDoBanco(data);
+  },
+  async resolver(id, sim) {
+    const { data, error } = await sb.from('mensagens').update({ resolvida_em: sim ? agora() : null }).eq('id', id).select('*').single();
+    if (error) throw error; return msgDoBanco(data);
+  },
+  async lida(proc) { await sb.from('conversas_lidas').upsert({ perfil_id: ME.id, processo_id: proc, lido_em: agora() }); },
+  // Mensagem nova chega na hora (Realtime); se o Realtime não estiver ligado no projeto, a tela consulta a cada 20 segundos.
+  ouvir(fn) {
+    try { return sb.channel('mensagens').on('postgres_changes', { event: '*', schema: 'public', table: 'mensagens' }, p => p.new && fn(msgDoBanco(p.new))).subscribe(); }
+    catch (_) { return null; }
+  },
+};
 const VJ = window.VJ = {
-  sb, db, andamentos, convidar, cancelarConvite, sair, fin, trab, novoProcesso, acordos,
+  sb, db, andamentos, convidar, cancelarConvite, sair, fin, trab, novoProcesso, acordos, conv,
   get me() { return ME; }, get convites() { return CONVITES; },
   recarregar() { if (!recarregando) recarregando = new Promise(r => setTimeout(r, 400)).then(carregar).then(d => window.VJ_atualizar?.(d)).catch(e => console.error(e)).finally(() => { recarregando = null; }); return recarregando; },
 };

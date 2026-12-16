@@ -61,7 +61,7 @@
     const aj = div.filter(d => d.aj === 'ajuizada');
 
     // 1. Recebidos para ajuizamento
-    const podeDiv = pode('dividas');
+    const podeDiv = pode('dividas') && !window.VJP.externo();   // a planilha de débitos é do financeiro/jurídico da Vulp Air
     const btnImp = podeDiv ? `<label class="btn p sm" style="cursor:pointer">Importar planilha de débitos<input type="file" accept=".xlsx,.xls" data-impdeb multiple hidden></label>` : '';
     const s1 = `<section class="sect"><div style="display:flex;justify-content:space-between;align-items:center;gap:16px;flex-wrap:wrap;margin:0 0 24px"><h2 style="margin:0">1. Recebidos do financeiro para ajuizamento</h2>${btnImp}</div>
       <div class="kpis" style="grid-template-columns:repeat(4,minmax(0,1fr))">
