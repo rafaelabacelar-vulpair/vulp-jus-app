@@ -35,7 +35,11 @@ const papel=()=>S.sim||(S.db.perfis[S.me]?.papel)||(S.owner?'admin':'leitura');
 const realPapel=()=>(S.db.perfis[S.me]?.papel)||(S.owner?'admin':'leitura');
 const pode=r=>(MATRIZ[papel()]||'').split(' ').includes(r);
 const externo=()=>papel()==='escritorio';
-const list=c=>Object.entries(S.db[c]).map(([id,v])=>({id,...v}));
+// No "Ver como: Escritório" do administrador, tudo é filtrado pelos processos do escritório simulado,
+// como o banco faz no login real do escritório.
+const POR_PROC={pubs:1,prazos:1,dem:1,acordos:1,dividas:1,parc:1};
+const doSimulado=(c,L)=>{if(S.sim!=='escritorio'||!POR_PROC[c])return L;const ok=new Set(procs().map(p=>p.id));if(c==='parc'){const ac=new Set(list('acordos').map(a=>a.id));return L.filter(x=>ac.has(x.ac))}return L.filter(x=>ok.has(x.proc)||(c==='pubs'&&!x.proc&&ok.has(findNum(x.numero)?.id)))};
+const list=c=>doSimulado(c,Object.entries(S.db[c]).map(([id,v])=>({id,...v})));
 const ESC=()=>{const m={};S.esc.forEach(e=>m[e.id]={...e,...(S.db.esc[e.id]||{})});Object.entries(S.db.esc).forEach(([k,v])=>{if(!m[k])m[k]={id:k,...v}});return Object.values(m).sort((a,b)=>a.nome.localeCompare(b.nome))};
 const pickEsc=()=>{const c={};list('dem').forEach(d=>c[d.esc]=(c[d.esc]||0)+2);procs().forEach(p=>{if(p.esc)c[p.esc]=(c[p.esc]||0)+1});return Object.entries(c).sort((a,b)=>b[1]-a[1])[0]?.[0]||ESC()[0]?.id};
 const meuEsc=()=>S.sim==='escritorio'?(S.simEsc||pickEsc()):(S.db.perfis[S.me]?.esc||'');
@@ -354,7 +358,7 @@ function vMeus(){const L=visiveis();return `<div class="hd"><div><h1>Meus proces
 /* ===================== CUSTAS ===================== */
 const CST=['Solicitada','Pendente','Lançado no Bimer','Pago','A reembolsar','Cancelada'];
 const stTag=s=>`<span class="tag ${s==='Pago'?'ok':s==='Solicitada'?'warn':s==='Pendente'||s==='A pagar'?'err':s==='Cancelada'?'ln':'info'}">${esc(s)}</span>`;
-function custas(){const m=new Map();S.cust.forEach(c=>m.set(c.id,{...c,...(S.db.cust[c.id]||{})}));Object.entries(S.db.cust).forEach(([k,v])=>{if(!m.has(k))m.set(k,{id:k,origem:'Sistema',...v})});let r=[...m.values()].filter(c=>!c.excluida);return r}
+function custas(){const m=new Map();S.cust.forEach(c=>m.set(c.id,{...c,...(S.db.cust[c.id]||{})}));Object.entries(S.db.cust).forEach(([k,v])=>{if(!m.has(k))m.set(k,{id:k,origem:'Sistema',...v})});let r=[...m.values()].filter(c=>!c.excluida);if(S.sim==='escritorio'){const ok=new Set(procs().map(p=>p.id));r=r.filter(c=>ok.has(c.proc)||ok.has(findNum(c.numero)?.id))}return r}
 function vCustas(){const C=custas().sort((a,b)=>(b.data||'').localeCompare(a.data||''));const fs=S.cf;const L=fs==='semproc'?C.filter(c=>!findNum(c.numero)):fs?C.filter(c=>c.status===fs):C;const semP=C.filter(c=>!findNum(c.numero)).length;const sum=s=>C.filter(c=>c.status===s).reduce((a,c)=>a+c.valor,0);const mes=today.slice(0,7);
  const porMes={};C.filter(c=>c.status==='Pago').forEach(c=>{const k=(c.pagamento||c.data||'').slice(0,7);if(k)porMes[k]=(porMes[k]||0)+c.valor});const ms=Object.keys(porMes).sort().slice(-6);const edit=pode('custas');
  return `<div class="hd"><div><h1>Custas</h1><p>Guias pedidas pelo formulário. O status (Pendente, Lançado no Bimer, Pago) vem da planilha Controle de Custas do financeiro e se atualiza sozinho.</p></div><div class="act">${pode('custas')?`<button class="btn p" data-modal="custa">${ic('plus',16)}Lançar custa</button>`:''}</div></div>
