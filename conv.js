@@ -5,7 +5,7 @@
 // - aviso de mensagem nova no sistema (contador no menu, sino e aviso na tela). Sem e-mail.
 // Depende de proto.js (window.VJP) e de VJ.conv (vj.js).
 (() => {
-  const { S, procs, list, esc, br, vazio, pode, toast, queue, modal, closeMod } = window.VJP;
+  const { S, procs, list, esc, br, vazio, pode, toast, queue, modal, closeMod, externo } = window.VJP;
   const C = window.CONV = { msgs: [], lidas: {}, ate: '', ok: false, erro: '', filtro: 'novas', carregando: false };
   const byId = id => procs().find(p => p.id === id);
   const eu = () => S.me;
@@ -112,7 +112,7 @@
     const n = C.novas(), cb = C.cobrancas().length, f = C.filtro;
     const tab = (k, l, c) => `<button role="tab" aria-selected="${f === k}" data-convf="${k}">${l}<span class="c">${c}</span></button>`;
     const total = new Set(C.msgs.filter(m => byId(m.proc)).map(m => m.proc)).size;
-    return `<div class="hd"><div><h1>Conversas</h1><p>Conversa em grupo de cada processo entre o jurídico da Vulp Air e o escritório responsável. Mensagens novas aparecem aqui e no sino.</p></div></div>
+    return `<div class="hd"><div><h1>Conversas</h1><p>Conversa em grupo de cada processo entre o jurídico da Vulp Air e o escritório responsável. Mensagens novas aparecem aqui e no sino.</p></div>${podeEscrever() ? '<div class="act"><button class="btn p" data-convnova>Nova conversa</button></div>' : ''}</div>
       <div class="tabsb" role="tablist">${tab('novas', 'Não lidas', n)}${tab('cobrancas', 'Cobranças em aberto', cb)}${tab('todas', 'Todas', total)}</div>
       <div class="card" style="padding:2px 20px">${C.ok ? C.lista({ filtro: f }) : '<div class="skel" style="height:120px;margin:16px 0"></div>'}</div>`;
   };
@@ -121,14 +121,15 @@
     const A = []; const n = C.novas();
     if (n) A.push({ id: 'conv-' + n + '-' + (C.msgs[C.msgs.length - 1]?.id || ''), sev: 'warn', t: `${n} mensage${n > 1 ? 'ns' : 'm'} nova${n > 1 ? 's' : ''} nas conversas`, s: 'Entre o jurídico e os escritórios.', go: 'conversas' });
     const atr = C.cobrancas().filter(m => m.retorno < hoje());
-    if (atr.length) A.push({ id: 'convatr-' + atr.map(m => m.id).sort().join('.'), sev: 'err', t: `${atr.length} cobrança${atr.length > 1 ? 's' : ''} sem retorno no prazo`, s: 'Passou a data de retorno combinada na conversa.', go: 'conversas' });
+    if (atr.length) A.push({ id: 'conv-atr-' + atr.map(m => m.id).sort().join('.'), sev: 'err', t: `${atr.length} cobrança${atr.length > 1 ? 's' : ''} sem retorno no prazo`, s: 'Passou a data de retorno combinada na conversa.', go: 'conversas' });
     return A;
   };
 
   // Botão "Mandar para o escritório"
-  C.botao = (tipo, refId, pid, rot = 'Mandar para o escritório') => podeEscrever() && pid && byId(pid)
+  C.botao = (tipo, refId, pid, rot) => (rot = rot || (externo() ? 'Mandar para o jurídico' : 'Mandar para o escritório'), podeEscrever() && pid && byId(pid))
     ? `<button class="btn g sm" data-convenc="${esc(tipo)}|${esc(refId)}|${esc(pid)}">${rot}</button>` : '';
   const PERG = { publicacao: 'Viu esta publicação? Já providenciou?', andamento: 'Viu este andamento? Precisa de alguma providência?', prazo: 'Este prazo já foi cumprido?', custa: 'Esta custa já foi recolhida? Pode mandar o comprovante?' };
+  const PERG_ESC = { publicacao: 'Sobre esta publicação: ', andamento: 'Sobre este andamento: ', prazo: 'Sobre este prazo: ', custa: 'Sobre esta custa: ' };
   function item(tipo, refId, pid) {
     const p = byId(pid);
     if (tipo === 'publicacao') { const x = list('pubs').find(z => z.id === refId); if (!x) return null;
@@ -141,16 +142,26 @@
   function abrirEnvio(tipo, refId, pid) {
     const it = item(tipo, refId, pid); const p = byId(pid);
     if (!it || !p) { toast('Não encontrei o item para mandar'); return; }
-    const quem = nomeEsc(p.esc) || 'o escritório';
+    const quem = externo() ? 'o jurídico da Vulp Air' : (nomeEsc(p.esc) || 'o escritório');
     modal(`Mandar para ${quem}`, `<form class="form" id="fConvEnc" data-tipo="${esc(tipo)}" data-ref="${esc(refId)}" data-proc="${esc(pid)}" style="grid-template-columns:1fr">
       <div class="ref"><b>${esc(REF[tipo] || 'Item')} · ${esc(it.titulo)}</b>${it.texto ? `<span class="clip" style="-webkit-line-clamp:6">${esc(it.texto)}</span>` : ''}</div>
-      <p class="mini" style="margin:0">Vai para a conversa do processo <b>${esc(p.numero)}</b>${p.esc ? '' : ' (o processo ainda não tem escritório responsável: escolha no Resumo)'}.</p>
-      <label class="f">Mensagem<textarea class="in" name="texto" required rows="3">${esc(PERG[tipo] || '')}</textarea></label>
+      <p class="mini" style="margin:0">Vai para a conversa do processo <b>${esc(p.numero)}</b>${p.esc || externo() ? '' : ' (o processo ainda não tem escritório responsável: escolha no Resumo)'}.</p>
+      <label class="f">Mensagem<textarea class="in" name="texto" required rows="3">${esc((externo() ? PERG_ESC : PERG)[tipo] || '')}</textarea></label>
       <label class="f">Pedir retorno até<input class="in" type="date" name="retorno" min="${hoje()}" value="${esc(it.retorno && it.retorno >= hoje() ? it.retorno : '')}"><span class="h">Fica como cobrança em aberto até alguém marcar como resolvida.</span></label>
       <button class="btn p">Enviar</button></form>`);
     C._enc = it;
   }
 
+  // Nova conversa a partir da tela Conversas: escolhe o processo e escreve
+  function abrirNova() {
+    const L = procs().filter(p => !p.encerrado).sort((a, b) => String(a.numero).localeCompare(String(b.numero)));
+    modal('Nova conversa', `<form class="form" id="fConvNova" style="grid-template-columns:1fr">
+      <label class="f">Processo<input class="in" name="proc" list="dlConvProc" required placeholder="Número ou parte" autocomplete="off"><span class="h">${externo() ? 'Um dos processos do seu escritório.' : 'A mensagem vai para o escritório responsável pelo processo.'}</span></label>
+      <datalist id="dlConvProc">${L.map(p => `<option value="${esc(p.numero)}">${esc((p.parte || '').slice(0, 60))}</option>`).join('')}</datalist>
+      <label class="f">Mensagem<textarea class="in" name="texto" required rows="4" placeholder="Escreva para ${externo() ? 'o jurídico da Vulp Air' : 'o escritório'}"></textarea></label>
+      <label class="f">Pedir retorno até<input class="in" type="date" name="retorno" min="${hoje()}"></label>
+      <button class="btn p">Enviar</button></form>`);
+  }
   async function enviar(o, botao) {
     if (botao) botao.disabled = true;
     try { const m = await VJ.conv.enviar(o); juntar([m]); C.lidas[o.proc] = Date.now(); VJ.conv.lida(o.proc).catch(() => {}); return true; }
@@ -168,6 +179,14 @@
       }
       return;
     }
+    if (f.id === 'fConvNova') {
+      e.preventDefault(); const v = Object.fromEntries(new FormData(f));
+      const d = String(v.proc || '').replace(/\D/g, ''); const q = String(v.proc || '').trim().toLowerCase();
+      const p = procs().find(x => d.length >= 7 && String(x.numero).split(' · ')[0].replace(/\D/g, '') === d) || procs().find(x => q && (x.parte || '').toLowerCase() === q);
+      if (!p) { toast('Escolha um processo da lista'); return; }
+      if (await enviar({ proc: p.id, texto: v.texto.trim().slice(0, 4000), retorno: v.retorno || '' }, f.querySelector('button'))) { closeMod(); abrir(p.id); queue(); }
+      return;
+    }
     if (f.id === 'fConvEnc') {
       e.preventDefault(); const v = Object.fromEntries(new FormData(f)); const it = C._enc || {};
       const ok = await enviar({ proc: f.dataset.proc, texto: v.texto.trim().slice(0, 4000), tipo: f.dataset.tipo, refId: f.dataset.ref, refTitulo: it.titulo, refTexto: (it.texto || '').slice(0, 2000), retorno: v.retorno || '' }, f.querySelector('button'));
@@ -178,11 +197,12 @@
     if (e.key === 'Enter' && (e.ctrlKey || e.metaKey) && e.target.matches('form[data-convform] textarea')) { e.preventDefault(); e.target.form.requestSubmit(); }
   });
   document.addEventListener('click', async e => {
-    const b = e.target.closest('[data-convopen],[data-convf],[data-convenc],[data-convres]'); if (!b) return;
+    const b = e.target.closest('[data-convopen],[data-convf],[data-convenc],[data-convres],[data-convnova]'); if (!b) return;
     const d = b.dataset;
+    if (b.hasAttribute('data-convnova')) { abrirNova(); return; }
     if (d.convopen) { abrir(d.convopen); return; }
     if (d.convf) { C.filtro = d.convf; queue(); return; }
-    if (d.convenc) { e.stopPropagation(); const [t, r, p] = d.convenc.split('|'); abrirEnvio(t, r, p); return; }
+    if (d.convenc) { e.stopPropagation(); const x = d.convenc.split('|'); abrirEnvio(x[0], x.slice(1, -1).join('|'), x[x.length - 1]); return; }   // o andamento leva '|' no meio
     if (d.convres) {
       const [id, sim] = d.convres.split(':'); b.disabled = true;
       try { juntar([await VJ.conv.resolver(id, sim === '1')]); queue(); window.VJP.renderDrawer(); } catch (er) { toast('Não foi possível: ' + er.message); }
