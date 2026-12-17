@@ -85,6 +85,7 @@ const pubDoBanco = r => ({
   partes: r.destinatarios || '', tipo: r.tipo_ato || r.tipo_comunicacao || '', providencia: r.providencia || '', dias: r.prazo_dias || 0,
   cont: r.contagem || 'uteis', urgencia: r.urgente ? 'alta' : 'normal', resumo: r.resumo || '', texto: limpar(r.texto),
   status: ST_PUB[r.status] || 'revisar', criado: ms(r.criado_em), proc: r.processo_id || '', link: r.link || '',
+  ciencia: ms(r.ciencia_em), cienciaPor: r.ciencia_por || '',
 });
 const prazoDoBanco = r => ({
   id: r.id, proc: r.processo_id, numero: r.processos?.numero_cnj || '', desc: r.descricao, venc: dia(r.vencimento), disp: dia(r.disponibilizada_em),
@@ -109,8 +110,10 @@ const custaDoBanco = r => ({
   planilha: !!r.planilha_gestao_id, naGestao: !!r.planilha_gestao_id, doForm: !!r.planilha_form_id, obsFin: r.observacao || '',
 });
 const demDoBanco = r => ({ id: r.id, proc: r.processo_id, esc: r.escritorio_id, assunto: r.assunto, msg: r.mensagem, prazo: dia(r.responder_ate), status: r.status, resposta: r.resposta || '', at: ms(r.criado_em), by: r.criado_por || '' });
-const acordoDoBanco = r => ({ id: r.id, proc: r.processo_id, faixa: r.faixa, base: +r.valor_base, desc: +r.desconto_pct, parc: r.parcelas, total: +r.valor_total, fora: r.fora_da_alcada, status: ST_AC[r.status] || r.status, aprovadoPor: r.aprovado_por || '', aprovadoEm: ms(r.aprovado_em), at: ms(r.criado_em), by: r.criado_por || '',
-  forma: r.forma_pagamento || (r.parcelas > 1 ? 'parcelado' : 'a_vista'), dia: r.dia_vencimento || null, ultVenc: dia(r.ultimo_vencimento), origem: r.origem || 'sistema', devedor: r.devedor || '', docDev: r.documento || '', nota: r.nota || '', chave: r.chave || '' });
+// faixa da POL-142: 1 a 5 no banco, 0 a 4 na tela
+const acordoDoBanco = r => ({ id: r.id, proc: r.processo_id || '', faixa: r.faixa == null ? null : r.faixa - 1, base: +r.valor_base, desc: +r.desconto_pct, parc: r.parcelas, total: +r.valor_total, fora: r.fora_da_alcada, status: ST_AC[r.status] || r.status, aprovadoPor: r.aprovado_por || '', aprovadoEm: ms(r.aprovado_em), at: ms(r.criado_em), by: r.criado_por || '',
+  forma: r.forma_pagamento || (r.parcelas > 1 ? 'parcelado' : 'a_vista'), entrada: r.valor_entrada == null ? 0 : +r.valor_entrada, entradaVenc: dia(r.entrada_vencimento),
+  titular: r.titular || 'vulp', outros: Array.isArray(r.outros_processos) ? r.outros_processos : [], dia: r.dia_vencimento || null, ultVenc: dia(r.ultimo_vencimento), origem: r.origem || 'sistema', devedor: r.devedor || '', docDev: r.documento || '', nota: r.nota || '', chave: r.chave || '' });
 const parcDoBanco = r => ({ id: r.id, ac: r.acordo_id, n: r.numero, venc: dia(r.vencimento), valor: +r.valor, pago: dia(r.pago_em), valorPago: r.valor_pago == null ? null : +r.valor_pago });
 const dividaDoBanco = r => ({ id: r.id, cliente: r.cliente, doc: r.documento || '', contrato: r.contrato || '', valor: +r.valor_original, base: dia(r.data_base), indice: r.indice || '', juros: +r.juros_am || 0, multa: +r.multa_pct || 0, regra: r.regra_origem, situacao: r.situacao, proc: r.processo_id || '', recebida: dia(r.recebida_em) || dia(r.criado_em), aj: r.status_ajuizamento || 'recebida', ajuizada: dia(r.ajuizada_em),
   filial: r.filial || '', calculo: dia(r.data_calculo), total: +r.total_debito || 0, itens: Array.isArray(r.itens) ? r.itens.length : 0, importacoes: r.importacoes || 0 });
@@ -144,7 +147,7 @@ async function carregar() {
   const opc = q => q.then(r => r, () => ({ data: [] }));
   const [procs, pubs, prazos, escs, custas, dems, msgs, acs, parcs, divs, fechs, perfis, idx, aud, pessoas, cfg, convs] = await Promise.all([
     paginado('processos', '*', 'numero_cnj'),   // o banco (RLS) entrega ao escritório só os processos dele
-    paginado('publicacoes', 'id,numero_cnj,tribunal_sigla,orgao,disponibilizada_em,destinatarios,tipo_ato,tipo_comunicacao,providencia,prazo_dias,contagem,urgente,resumo,texto,status,criado_em,processo_id,link', 'disponibilizada_em'),
+    paginado('publicacoes', 'id,numero_cnj,tribunal_sigla,orgao,disponibilizada_em,destinatarios,tipo_ato,tipo_comunicacao,providencia,prazo_dias,contagem,urgente,resumo,texto,status,criado_em,processo_id,link,ciencia_em,ciencia_por', 'disponibilizada_em'),
     paginado('prazos', '*, processos(numero_cnj)', 'vencimento'),
     todos(sb.from('escritorios').select('*').order('nome')),
     paginado('custas', '*', 'criado_em'),
@@ -176,7 +179,7 @@ async function carregar() {
     pubs: byObj(pubs, pubDoBanco), prazos: byObj(prazos, prazoDoBanco), dem: byObj(dems, demDoBanco),
     msgs: byObj(msgs, r => ({ id: r.id, dem: r.demanda_id, texto: r.texto, by: r.autor_id, papel: perfis.find(p => p.id === r.autor_id)?.papel || '', at: ms(r.criado_em) })),
     acordos: byObj(acs, acordoDoBanco), parc: byObj(parcs, parcDoBanco), dividas: byObj(divs, dividaDoBanco),
-    fech: Object.fromEntries(fechs.map(f => [dia(f.mes).slice(0, 7), { prov: +f.provavel, poss: +f.possivel, rem: +f.remoto, sem: +f.sem_prognostico, recV: +f.a_recuperar_vulp, recC: +f.a_recuperar_cristina, sucumb: +f.risco_sucumbencia, at: ms(f.fechado_em), by: f.fechado_por }])),
+    fech: Object.fromEntries(fechs.map(f => [dia(f.mes).slice(0, 7), { prov: +f.provavel, poss: +f.possivel, rem: +f.remoto, sem: +f.sem_prognostico, recV: +f.a_recuperar_vulp, recC: +f.a_recuperar_cristina, sucumb: +f.risco_sucumbencia, ativo: f.detalhes?.ativo || null, at: ms(f.fechado_em), by: f.fechado_por }])),
     perfis: Object.fromEntries(perfisAtivos.map(p => [p.id, { papel: p.papel, esc: p.escritorio_id || '', at: ms(p.criado_em) }])),
     idx: idxObj,
     audit: Object.fromEntries(aud.map(a => { const ac = String(a.acao).toLowerCase(); const camposMudados = ac === 'update' ? Object.keys(a.depois || {}).filter(k => k !== 'id') : [];
@@ -219,6 +222,8 @@ const GRAVA = {
     if ('status' in p) { l.status = ST_PUB_R[p.status] || 'revisar'; if (l.status === 'revisar') { l.revisada_por = null; l.revisada_em = null; } else { l.revisada_por = ME.id; l.revisada_em = agora(); } }
     if ('disp' in p) l.disponibilizada_em = p.disp; if ('dias' in p) l.prazo_dias = +p.dias || null; if ('cont' in p) l.contagem = p.cont;
     if ('providencia' in p) l.providencia = p.providencia; if ('tipo' in p) l.tipo_ato = p.tipo;
+    // ciência do escritório: o banco grava quem e quando (só o escritório do processo consegue)
+    if ('ciencia' in p) l.ciencia_em = p.ciencia ? agora() : null;
     await upd('publicacoes', id, l);
   },
   async prazos(id, p, novo) {
@@ -258,7 +263,11 @@ const GRAVA = {
   async msgs(id, p, novo) { if (novo && !knownIds.msgs?.has(id)) return ins('mensagens', { id, demanda_id: p.dem, texto: p.texto }); },
   async acordos(id, p, novo) {
     const l = {};
-    if ('proc' in p) l.processo_id = p.proc; if ('faixa' in p) l.faixa = p.faixa; if ('base' in p) l.valor_base = p.base; if ('desc' in p) l.desconto_pct = p.desc;
+    if ('proc' in p) l.processo_id = isUuid(p.proc) ? p.proc : null; if ('faixa' in p) l.faixa = p.faixa == null || p.faixa === '' ? null : +p.faixa + 1;
+    if ('base' in p) l.valor_base = p.base; if ('desc' in p) l.desconto_pct = p.desc;
+    if ('forma' in p) l.forma_pagamento = ['a_vista', 'entrada_parcelado', 'parcelado'].includes(p.forma) ? p.forma : null;
+    if ('entrada' in p) l.valor_entrada = +p.entrada > 0 ? +p.entrada : null; if ('entradaVenc' in p) l.entrada_vencimento = nul(p.entradaVenc);
+    if ('titular' in p) l.titular = p.titular === 'cristina' ? 'cristina' : 'vulp';
     if ('parc' in p) l.parcelas = p.parc; if ('total' in p) l.valor_total = p.total; if ('fora' in p) l.fora_da_alcada = !!p.fora;
     if ('status' in p) l.status = ST_AC_R[p.status] || 'proposta'; if ('aprovadoPor' in p) l.aprovado_por = nul(p.aprovadoPor); if ('aprovadoEm' in p) l.aprovado_em = dtIso(p.aprovadoEm);
     if (novo && !knownIds.acordos?.has(id)) return ins('acordos', { id, criado_por: ME.id, ...l });
@@ -280,7 +289,7 @@ const GRAVA = {
     await upd('dividas', id, l);
   },
   async fech(id, p) {
-    const { error } = await sb.from('fechamentos').upsert({ mes: id + '-01', provavel: p.prov, possivel: p.poss, remoto: p.rem, sem_prognostico: p.sem, a_recuperar_vulp: p.recV, a_recuperar_cristina: p.recC, risco_sucumbencia: p.sucumb, fechado_por: ME.id, fechado_em: agora() });
+    const { error } = await sb.from('fechamentos').upsert({ mes: id + '-01', provavel: p.prov, possivel: p.poss, remoto: p.rem, sem_prognostico: p.sem, a_recuperar_vulp: p.recV, a_recuperar_cristina: p.recC, risco_sucumbencia: p.sucumb, detalhes: p.ativo ? { ativo: p.ativo } : null, fechado_por: ME.id, fechado_em: agora() });
     if (error) throw error;
   },
   async cfg(id, p) {

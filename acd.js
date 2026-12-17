@@ -2,6 +2,8 @@
 // Uma aba por ano (2024, 2025, 2026...): razão social, CNPJ/CPF, forma, dia de vencimento,
 // último vencimento e o valor pago em cada mês. A planilha não tem número de processo, então cada
 // acordo é ligado ao processo pela parte contrária (CNPJ/CPF ou nome), com escolha manual na prévia.
+// Sem processo encontrado, o acordo entra assim mesmo e é ligado depois (reunião de 16/12).
+// Execução, embargos e outros números do mesmo caso podem ser informados: viram vinculados do processo do acordo.
 // Mostra tudo antes de gravar; só grava quando a pessoa confirma.
 {
   const VJP = window.VJP || {};
@@ -100,6 +102,7 @@
     }
     return [...P, ...projetadas].map((p, i) => ({ numero: i + 1, ...p }));
   }
+  const SEM = '__sem';   // importar sem processo, para ligar depois
   const situacao = (a, ps) => ps.some(p => !p.pago_em) ? 'aceita' : 'cumprida';
 
   // Candidatos: processos com a Vulp autora (ou polo a revisar), pelo CNPJ/CPF e depois pelo nome.
@@ -138,14 +141,14 @@
       const pago = ps.filter(p => p.pago_em).reduce((s, p) => s + p.valor, 0);
       const aberto = ps.filter(p => !p.pago_em).reduce((s, p) => s + p.valor, 0);
       const forte = cand[0] && (cand[0].nota >= 90 || (cand.length === 1 || cand[0].nota - cand[1].nota >= 10));
-      return { a, ps, cand, pago, aberto, status: situacao(a, ps), escolha: pAnt ? ant : forte ? cand[0].p.id : '', ja: !!pAnt };
+      return { a, ps, cand, pago, aberto, status: situacao(a, ps), escolha: pAnt ? ant : forte ? cand[0].p.id : SEM, ja: !!pAnt };
     });
   }
 
-  function item(pl, procId) {
+  function item(pl, procId, outros = []) {
     const a = pl.a;
     return {
-      chave: a.chave, processo_id: procId, devedor: a.devedor, documento: a.docs.map(fmtDoc).join(' / '), forma: a.forma,
+      chave: a.chave, processo_id: procId === SEM ? null : procId, outros: procId === SEM ? [] : outros.filter(o => o !== procId), devedor: a.devedor, documento: a.docs.map(fmtDoc).join(' / '), forma: a.forma,
       dia_vencimento: a.dia || '', ultimo_vencimento: a.ultimo || '', status: pl.status,
       nota: `Planilha de recuperação de crédito (${a.anos.sort().join(', ')})${pl.ps.some(p => !p.pago_em) ? '. Parcelas a vencer estimadas pelo valor da última paga.' : ''}`,
       parcelas: pl.ps,
@@ -162,12 +165,13 @@
         <td style="vertical-align:top;white-space:nowrap">${a.forma === 'parcelado' ? 'Parcelado' : 'À vista'}<span class="sub">${nPag} paga${nPag === 1 ? '' : 's'}${nAb ? ` · ${nAb} a vencer` : ''}${a.ultimo ? ` · até ${br(a.ultimo)}` : ''}</span></td>
         <td class="n" style="vertical-align:top;white-space:nowrap"><span class="num">${brl(x.pago)}</span>${x.aberto ? `<span class="sub">+ ${brl(x.aberto)} a receber</span>` : ''}</td>
         <td style="vertical-align:top">${x.status === 'cumprida' ? '<span class="tag ok">Cumprido</span>' : '<span class="tag ln">Em dia</span>'}${x.ja ? '<span class="sub">já no sistema</span>' : ''}</td>
-        <td style="vertical-align:top;min-width:260px"><select class="in" data-acdproc="${i}" style="height:32px;font-size:13px;width:100%"><option value="">${x.cand.length ? 'Não importar' : 'Nenhum processo encontrado'}</option>${opts}<option value="__num">Informar o número…</option></select>
-          <input class="in" data-acdnum="${i}" placeholder="0000000-00.0000.0.00.0000" style="display:none;height:32px;font-size:13px;width:100%;margin-top:6px"></td></tr>`;
+        <td style="vertical-align:top;min-width:260px"><select class="in" data-acdproc="${i}" style="height:32px;font-size:13px;width:100%"><option value="${SEM}" ${x.escolha === SEM ? 'selected' : ''}>${x.cand.length ? 'Sem processo por enquanto' : 'Nenhum encontrado: importar sem processo'}</option>${opts}<option value="__num">Informar o número…</option><option value="">Não importar</option></select>
+          <input class="in" data-acdnum="${i}" placeholder="0000000-00.0000.0.00.0000" style="display:none;height:32px;font-size:13px;width:100%;margin-top:6px">
+          <input class="in" data-acdout="${i}" placeholder="Outros processos do caso (execução, embargos)" title="Números separados por vírgula. Ficam vinculados ao processo do acordo, que conta uma vez nos indicadores." style="${x.escolha === SEM ? 'display:none;' : ''}height:32px;font-size:13px;width:100%;margin-top:6px"></td></tr>`;
     };
     modal('Planilha de acordos', `
       <p style="margin:0 0 6px">${esc(nomeArq)}: <b>${plano.length}</b> acordos, <b>${brl(tot)}</b> recebidos ao todo${plano.some(x => x.ja) ? ` · ${plano.filter(x => x.ja).length} já estão no sistema e serão atualizados` : ''}.</p>
-      <p class="mini" style="margin:0 0 12px">A planilha não tem o número do processo. Confira o processo de cada acordo: o sistema sugere pelo CNPJ/CPF ou pelo nome da parte contrária. Os sem processo ficam de fora.</p>
+      <p class="mini" style="margin:0 0 12px">A planilha não tem o número do processo. Confira o processo de cada acordo: o sistema sugere pelo CNPJ/CPF ou pelo nome da parte contrária. Sem processo, o acordo entra assim mesmo e o recebido conta no valor recuperado; depois é só ligar o processo em Dívidas e acordos. Execução e embargos do mesmo caso: informe os números no campo de baixo.</p>
       <div style="max-height:52vh;overflow:auto;border:1px solid var(--line);border-radius:12px"><table><thead><tr><th>Devedor</th><th>Forma</th><th class="n">Recebido</th><th>Situação</th><th>Processo</th></tr></thead><tbody>${plano.map(linha).join('')}</tbody></table></div>
       <p class="mini" style="margin:14px 0 0">Cada mês com valor vira uma parcela paga, no dia de vencimento do acordo (dia 1 quando a planilha não traz o dia), e entra no valor recuperado. Nos parcelados que ainda não acabaram, as parcelas que faltam até o último vencimento entram a vencer, com o valor da última paga. Acordo cumprido encerra o processo, que continua no sistema com o histórico. Importar de novo atualiza os mesmos acordos, sem duplicar.</p>
       <div style="display:flex;gap:10px;justify-content:flex-end;align-items:center;margin-top:18px"><span class="mini" id="acdCont"></span><button class="btn g" data-modclose>Cancelar</button>
@@ -179,14 +183,25 @@
       const d = dig(document.querySelector(`[data-acdnum="${i}"]`).value);
       return porNum.get(d)?.id || '';
     };
+    // outros números do mesmo caso: só os que estão no sistema
+    const outrosDe = i => {
+      const t = document.querySelector(`[data-acdout="${i}"]`)?.value || '';
+      const ds = (t.match(/[\d.\-]{15,}/g) || []).map(dig).filter(d => d.length === 20);
+      return { ids: [...new Set(ds.map(d => porNum.get(d)?.id).filter(Boolean))], faltam: ds.filter(d => !porNum.get(d)).length };
+    };
     const contar = () => {
-      const n = plano.filter((_, i) => escolhido(i)).length;
-      document.getElementById('acdCont').textContent = `${n} de ${plano.length} com processo`;
+      const sel = plano.map((_, i) => escolhido(i)).filter(Boolean);
+      const n = sel.length, sem = sel.filter(x => x === SEM).length;
+      const faltam = plano.reduce((t, _, i) => t + outrosDe(i).faltam, 0);
+      document.getElementById('acdCont').textContent = `${n - sem} com processo${sem ? ` · ${sem} sem processo` : ''}${faltam ? ` · ${faltam} número(s) do caso fora do sistema` : ''}`;
       const b = document.getElementById('acdAplicar'); b.disabled = !n; b.textContent = `Importar ${n} acordo${n === 1 ? '' : 's'}`;
     };
     document.querySelectorAll('[data-acdproc]').forEach(s => s.addEventListener('change', () => {
-      const inp = document.querySelector(`[data-acdnum="${s.dataset.acdproc}"]`); inp.style.display = s.value === '__num' ? '' : 'none'; if (s.value === '__num') inp.focus(); contar();
+      const inp = document.querySelector(`[data-acdnum="${s.dataset.acdproc}"]`); inp.style.display = s.value === '__num' ? '' : 'none'; if (s.value === '__num') inp.focus();
+      document.querySelector(`[data-acdout="${s.dataset.acdproc}"]`).style.display = s.value === SEM || !s.value ? 'none' : '';
+      contar();
     }));
+    document.querySelectorAll('[data-acdout]').forEach(inp => inp.addEventListener('input', contar));
     document.querySelectorAll('[data-acdnum]').forEach(inp => inp.addEventListener('input', () => {
       const d = dig(inp.value), ok = porNum.get(d);
       inp.style.borderColor = !d ? '' : ok ? 'var(--ok, #2e7d32)' : 'var(--err)';
@@ -195,13 +210,13 @@
     }));
     contar();
     document.getElementById('acdAplicar').addEventListener('click', async ev => {
-      const itens = plano.map((x, i) => [x, escolhido(i)]).filter(([, id]) => id).map(([x, id]) => item(x, id));
+      const itens = plano.map((x, i) => [x, escolhido(i), i]).filter(([, id]) => id).map(([x, id, i]) => item(x, id, outrosDe(i).ids));
       if (!itens.length) return;
       ev.currentTarget.disabled = true; ev.currentTarget.textContent = 'Gravando…';
       try {
         const r = await VJ.acordos.importar(itens);
         closeMod();
-        toast(`${r.criados} acordo${r.criados === 1 ? '' : 's'} importado${r.criados === 1 ? '' : 's'}${r.atualizados ? `, ${r.atualizados} atualizado${r.atualizados === 1 ? '' : 's'}` : ''} · ${r.parcelas} parcelas`);
+        toast(`${r.criados} acordo${r.criados === 1 ? '' : 's'} importado${r.criados === 1 ? '' : 's'}${r.atualizados ? `, ${r.atualizados} atualizado${r.atualizados === 1 ? '' : 's'}` : ''} · ${r.parcelas} parcelas${r.sem_processo ? ` · ${r.sem_processo} sem processo` : ''}${r.vinculados ? ` · ${r.vinculados} processo(s) vinculado(s)` : ''}`);
         VJ.recarregar();
       } catch (err) { toast('Não foi possível gravar: ' + err.message); ev.currentTarget.disabled = false; contar(); }
     });
@@ -219,5 +234,5 @@
       abrir(XLSX.read(await f.arrayBuffer(), { cellDates: true }), f.name);
     } catch (err) { toast('Não foi possível ler a planilha: ' + err.message); }
   });
-  window.VJA = { lerPlanilha, parcelas, candidatos, planejar, item, valor, data, documentos, abrir };
+  window.VJA = { lerPlanilha, parcelas, candidatos, planejar, item, valor, data, documentos, abrir, SEM };
 }

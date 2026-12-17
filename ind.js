@@ -1,7 +1,7 @@
 // Indicadores do jurídico (tela "Indicadores") e aba "Resultado" na ficha do processo.
 // Depende das funções globais de proto.js (S, procs, list, esc, brl, mi, br, vazio, pode, toast, queue) e de VJ.fin (vj.js).
 (() => {
-  const { S, procs, list, esc, brl, mi, br, vazio, pode, toast, queue, render, custas } = window.VJP;
+  const { S, procs, list, esc, brl, mi, br, vazio, pode, toast, queue, render, custas, totais } = window.VJP;
   const UF_TR = {
     8: ['AC','AL','AP','AM','BA','CE','DF','ES','GO','MA','MT','MS','MG','PA','PB','PR','PE','PI','RJ','RN','RS','RO','RR','SC','SE','SP','TO'],
     5: ['RJ','SP','MG','RS','BA','PE','CE','PA','PR','DF','AM','SC','PB','RO','SP','MA','ES','GO','AL','SE','RN','PI','MT','MS'],
@@ -44,7 +44,7 @@
     const anos = [...new Set([String(new Date().getFullYear()), ...(F.dados ? [...F.dados.rec.map(r => r.recebido_em), ...F.dados.pag.map(g => g.pago_em)] : []), ...list('dividas').map(d => d.recebida)]
       .map(d => String(d || '').slice(0, 4)).filter(Boolean))].sort().reverse();
     const filtros = `<div style="display:flex;gap:10px;flex-wrap:wrap"><select data-indano aria-label="Período">${op(F.ano, [['', 'Todo o período'], ...anos.map(a => [a, a])])}</select><select data-indesf aria-label="Esfera">${op(F.esfera, [['', 'Cível e trabalhista'], ['civel', 'Cível'], ['trabalhista', 'Trabalhista']])}</select></div>`;
-    const topo = `<div class="hd"><div><h1>Indicadores</h1><p>Ajuizamentos, valores recuperados e perdidos, causas de pedir e perda por estado.</p></div>${filtros}</div>`;
+    const topo = `<div class="hd"><div><h1>Indicadores</h1><p>Contingência passiva e ativa, ajuizamentos, valores recuperados e perdidos, causas de pedir e perda por estado.</p></div>${filtros}</div>`;
     if (F.erro) return topo + `<div class="card">${vazio('Não foi possível carregar os indicadores', esc(F.erro))}</div>`;
     if (!F.dados) return topo + `<div class="card">${vazio('Carregando indicadores', 'Só um instante.')}</div>`;
 
@@ -52,13 +52,37 @@
     const byId = Object.fromEntries(P.map(p => [p.id, p]));
     // apensos (execução provisória, recursos...) somam no processo principal
     const raiz = id => byId[id]?.principal && byId[byId[id].principal] ? byId[id].principal : id;
-    const rec = F.dados.rec.filter(r => noAno(r.recebido_em) && byId[r.processo_id] && naEsfera(byId[r.processo_id]) && byId[r.processo_id].polo === 'ativo');
+    // recebimento de acordo ainda sem processo: conta como cível até ser ligado
+    const esfR = r => r.processo_id && byId[r.processo_id] ? esfera(byId[r.processo_id]) : 'civel';
+    const rec = F.dados.rec.filter(r => noAno(r.recebido_em) && (r.processo_id ? byId[r.processo_id] && byId[r.processo_id].polo === 'ativo' : true) && (!F.esfera || esfR(r) === F.esfera));
     const pag = F.dados.pag.filter(g => noAno(g.pago_em) && byId[g.processo_id] && naEsfera(byId[g.processo_id]) && byId[g.processo_id].polo === 'passivo');
     const perdas = pag.filter(g => g.tipo !== 'acordo'), acordos = pag.filter(g => g.tipo === 'acordo');
     // parcelas de acordo pagas já chegam aqui como recebimentos (o banco cria um para cada parcela paga)
-    const recVulp = rec.filter(r => !byId[r.processo_id].marca), recCed = rec.filter(r => byId[r.processo_id].marca);
+    // de quem é o dinheiro: a marcação do recebimento (herdada do acordo ou do processo). Cristina fica fora do balanço.
+    const titR = r => r.titular || (byId[r.processo_id]?.marca ? 'cristina' : 'vulp');
+    const recVulp = rec.filter(r => titR(r) === 'vulp'), recCed = rec.filter(r => titR(r) !== 'vulp');
     const div = list('dividas').filter(d => noAno(d.recebida));
     const aj = div.filter(d => d.aj === 'ajuizada');
+
+    // 0. Contingência por posição (reunião de 16/12): a mesma classificação lida ao contrário conforme a Vulp é ré ou autora.
+    const t = totais();
+    const linhaC = (rot, expl, v, n, pf, aba, cor) => `<button class="item" style="width:100%;text-align:left;background:none;border:0;cursor:pointer" data-go="processos" data-aba="${aba}" data-pf="${pf}"><i style="width:10px;height:10px;border-radius:3px;background:${cor};flex:none"></i><div class="w"><b>${rot}</b><span class="sub">${expl}</span></div><span class="n" style="text-align:right"><span class="num">${mi(v)}</span><span class="sub">${n} processo${n === 1 ? '' : 's'}</span></span></button>`;
+    const nP = k => P.filter(p => p.polo === 'passivo' && !p.encerrado && !p.principal && p.prog === k).length;
+    const s0 = `<section class="sect"><h2>Contingência: passiva e ativa</h2>
+      <p class="mini" style="margin:-4px 0 12px">Provável, possível e remoto querem dizer coisas opostas conforme a posição da Vulp. Ré: a chance de perder (é a provisão). Autora: a chance de receber. Processos encerrados e vinculados ficam fora; os vinculados contam no principal.</p>
+      <div class="grid g12" style="grid-template-columns:repeat(auto-fit,minmax(320px,1fr))">
+        <div class="card"><h3>Passiva · Vulp ré <span class="mini" style="font-weight:400">o que pode sair</span></h3><div class="list">
+          ${linhaC('Provável', 'chance alta de perda · entra na provisão', t.prov, nP('provavel'), 'prog:provavel', 'passivo', '#b42318')}
+          ${linhaC('Possível', 'perda possível · divulgar em nota explicativa', t.poss, nP('possivel'), 'prog:possivel', 'passivo', '#e0a100')}
+          ${linhaC('Remoto', 'grande chance de a Vulp ganhar · sem provisão', t.rem, nP('remoto'), 'prog:remoto', 'passivo', '#176b42')}
+          ${linhaC('Sem prognóstico', 'a classificar', t.sem, t.semN, 'prog:sem', 'passivo', '#a9bcc3')}</div></div>
+        <div class="card"><h3>Ativa · Vulp autora <span class="mini" style="font-weight:400">o que pode entrar</span></h3><div class="list">
+          ${linhaC('Provável', 'recuperação total provável', t.aProv, t.aN.provavel, 'prog:provavel;tit:Vulp Air', 'ativo', '#176b42')}
+          ${linhaC('Possível', '1 a 50% de chance de reverter', t.aPoss, t.aN.possivel, 'prog:possivel;tit:Vulp Air', 'ativo', '#e0a100')}
+          ${linhaC('Remoto', 'recuperação improvável · grande chance de perder', t.aRem, t.aN.remoto, 'prog:remoto;tit:Vulp Air', 'ativo', '#a9bcc3')}
+          ${linhaC('Sem classificação', 'a classificar', t.aSem, t.aSemN, 'prog:sem;tit:Vulp Air', 'ativo', '#d3dde1')}</div>
+          <p class="mini" style="margin:8px 0 0">Sem os créditos da Cristina (${mi(t.recC)}), que ficam fora do balanço da Vulp.</p></div>
+      </div></section>`;
 
     // 1. Recebidos para ajuizamento
     const podeDiv = pode('dividas') && !window.VJP.externo();   // a planilha de débitos é do financeiro/jurídico da Vulp Air
@@ -76,9 +100,9 @@
     // 2. Valor recuperado
     const s2 = `<section class="sect"><h2>2. Valor recuperado (Vulp autora)</h2>
       <div class="kpis" style="grid-template-columns:repeat(3,minmax(0,1fr))">
-        <div class="kpi inv" style="cursor:default"><span>Recuperado pela Vulp Air</span><b>${mi(soma(recVulp, r => r.valor))}</b><small>${new Set(recVulp.map(r => r.processo_id)).size} processos com recebimento</small></div>
-        <div class="kpi" style="cursor:default"><span>Cível · trabalhista</span><b style="font-size:20px">${mi(soma(recVulp.filter(r => esfera(byId[r.processo_id]) === 'civel'), r => r.valor))} · ${mi(soma(recVulp.filter(r => esfera(byId[r.processo_id]) === 'trabalhista'), r => r.valor))}</b><small>dinheiro efetivamente recebido</small></div>
-        <div class="kpi" style="cursor:default"><span>Créditos cedidos</span><b>${mi(soma(recCed, r => r.valor))}</b><small>recebido pelo cessionário, fora do total da Vulp</small></div>
+        <div class="kpi inv" style="cursor:default"><span>Recuperado pela Vulp Air</span><b>${mi(soma(recVulp, r => r.valor))}</b><small>${new Set(recVulp.map(r => r.processo_id).filter(Boolean)).size} processos com recebimento${recVulp.some(r => !r.processo_id) ? ` · ${mi(soma(recVulp.filter(r => !r.processo_id), r => r.valor))} de acordos ainda sem processo` : ''}</small></div>
+        <div class="kpi" style="cursor:default"><span>Cível · trabalhista</span><b style="font-size:20px">${mi(soma(recVulp.filter(r => esfR(r) === 'civel'), r => r.valor))} · ${mi(soma(recVulp.filter(r => esfR(r) === 'trabalhista'), r => r.valor))}</b><small>dinheiro efetivamente recebido</small></div>
+        <div class="kpi" style="cursor:default"><span>Cristina (antiga dona)</span><b>${mi(soma(recCed, r => r.valor))}</b><small>recebido em processos e acordos dela: fora do balanço da Vulp</small></div>
       </div></section>`;
 
     // 3. Ranking da causa de pedir (Vulp ré)
@@ -117,7 +141,7 @@
       <p class="mini" style="margin-top:8px">Considera só os processos em que a Vulp pagou algum valor.</p>`
         : `<div class="card">${vazio('Ainda sem perdas no período', 'As custas pagas entram sozinhas; condenações e sucumbência são lançadas na ficha do processo, aba Resultado.')}</div>`}</section>`;
 
-    return topo + s1 + s2 + s3 + s4 + s5;
+    return topo + s0 + s1 + s2 + s3 + s4 + s5;
   };
 
   // ------------------------------------------------------------ aba "Resultado" na ficha
