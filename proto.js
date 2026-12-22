@@ -117,8 +117,8 @@ function avisos(){const A=[];const hoje=pd(today);const y=hoje.getFullYear();
  // feriados nos próximos 7 dias (fora do recesso)
  for(let i=0;i<=7;i++){const d=addD(hoje,i);const f=feriado(d);if(f&&!recesso(d)&&d.getDay()%6)A.push({id:'feriado-'+iso(d),sev:'info',t:`${i===0?'Hoje é feriado':'Feriado em '+brc(iso(d))}: ${f}`,s:'Não conta como dia útil para os prazos.',ate:iso(d)})}
  const ab=list('prazos').filter(z=>z.status!=='cumprido');const venc=ab.filter(z=>uteisAte(z.venc)<0),hj=ab.filter(z=>z.venc===today);
- if(venc.length)A.push({id:'venc-'+venc.map(z=>z.id).sort().join('.'),sev:'err',t:`${venc.length} prazo${venc.length>1?'s':''} vencido${venc.length>1?'s':''} sem baixa`,s:'Confirme se foram cumpridos ou trate com o escritório.',go:'prazos'});
- if(hj.length)A.push({id:'hoje-'+today+'-'+hj.length,sev:'warn',t:`${hj.length} prazo${hj.length>1?'s':''} vence${hj.length>1?'m':''} hoje`,s:hj.slice(0,2).map(z=>z.desc).join(' · '),go:'prazos'});
+ if(venc.length)A.push({id:'venc-'+venc.map(z=>z.id).sort().join('.'),sev:'err',t:`${venc.length} prazo${venc.length>1?'s':''} vencido${venc.length>1?'s':''} sem baixa`,s:'Confirme se foram cumpridos ou trate com o escritório.',go:'agenda',pf:'lista'});
+ if(hj.length)A.push({id:'hoje-'+today+'-'+hj.length,sev:'warn',t:`${hj.length} prazo${hj.length>1?'s':''} vence${hj.length>1?'m':''} hoje`,s:hj.slice(0,2).map(z=>z.desc).join(' · '),go:'agenda',pf:'lista'});
  const pr=list('pubs').filter(x=>x.status==='revisar');if(pr.length&&pode('publicacoes'))A.push({id:'pubs-'+pr.map(x=>x.id).sort().join('.'),sev:pr.some(x=>x.urgencia==='alta')?'warn':'info',t:`${pr.length} publicaç${pr.length>1?'ões':'ão'} para revisar`,s:pr.some(x=>x.urgencia==='alta')?'Há publicação urgente na fila.':'Confirme os prazos sugeridos.',go:'publicacoes'});
  if(window.CONV)A.push(...CONV.avisos());
  const gv=custas().filter(c=>(c.status==='Solicitada'||c.status==='A pagar')&&c.prazo&&c.prazo>=today&&c.prazo<=iso(addD(hoje,3)));if(gv.length&&pode('custas'))A.push({id:'guias-'+gv.map(c=>c.id).sort().join('.'),sev:'warn',t:`${gv.length} guia${gv.length>1?'s':''} com prazo fatal até ${brc(iso(addD(hoje,3)))}`,s:mi(gv.reduce((s,c)=>s+c.valor,0))+' a pagar.',go:'custas'});
@@ -525,7 +525,7 @@ document.addEventListener('click',async e=>{if(e.target.closest('[data-nostop]')
  if(d.modal){MODAIS[d.modal]?.();return}
  if(d.sim!==undefined){S.sim=d.sim;S.simEsc=pickEsc();closeDr();location.hash='';render();scrollTo(0,0);return}
  if(d.tab){S.openTab=d.tab;S.ac=null;renderDrawer();return}
- if(d.go){e.preventDefault();$('#pop').innerHTML='';if(d.go==='processos'){S.f={q:'',prog:'',trib:'',tit:'',esc:'',pend:''};S.aba=d.aba||'todos';S.pg=0;if(d.pf){d.pf.split(';').forEach(x=>{const[k,v]=x.split(':');S.f[k]=v;if(k==='prog'&&!d.aba)S.aba='passivo'})}}location.hash=d.go;render();return}
+ if(d.go){e.preventDefault();$('#pop').innerHTML='';if(d.go==='processos'){S.f={q:'',prog:'',trib:'',tit:'',esc:'',pend:''};S.aba=d.aba||'todos';S.pg=0;if(d.pf){d.pf.split(';').forEach(x=>{const[k,v]=x.split(':');S.f[k]=v;if(k==='prog'&&!d.aba)S.aba='passivo'})}}if(d.go==='agenda'&&d.pf)S.prazoView=d.pf;if(d.go==='conversas'&&window.CONV&&d.pf)CONV.filtro=d.pf;location.hash=d.go;render();return}
  if(d.aba){S.aba=d.aba;S.pg=0;if(S.aba==='ativo')S.f.prog='';render();return}
  if(d.unflt){S.f[d.unflt]='';S.pg=0;render();return}
  if(d.pg){S.pg+=+d.pg;render();scrollTo(0,0);return}

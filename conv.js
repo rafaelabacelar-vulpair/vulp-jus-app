@@ -119,9 +119,9 @@
   // Avisos para o sino
   C.avisos = () => {
     const A = []; const n = C.novas();
-    if (n) A.push({ id: 'conv-' + n + '-' + (C.msgs[C.msgs.length - 1]?.id || ''), sev: 'warn', t: `${n} mensage${n > 1 ? 'ns' : 'm'} nova${n > 1 ? 's' : ''} nas conversas`, s: 'Entre o jurídico e os escritórios.', go: 'conversas' });
+    if (n) A.push({ id: 'conv-' + n + '-' + (C.msgs[C.msgs.length - 1]?.id || ''), sev: 'warn', t: `${n} mensage${n > 1 ? 'ns' : 'm'} nova${n > 1 ? 's' : ''} nas conversas`, s: 'Entre o jurídico e os escritórios.', go: 'conversas', pf: 'novas' });
     const atr = C.cobrancas().filter(m => m.retorno < hoje());
-    if (atr.length) A.push({ id: 'conv-atr-' + atr.map(m => m.id).sort().join('.'), sev: 'err', t: `${atr.length} cobrança${atr.length > 1 ? 's' : ''} sem retorno no prazo`, s: 'Passou a data de retorno combinada na conversa.', go: 'conversas' });
+    if (atr.length) A.push({ id: 'conv-atr-' + atr.map(m => m.id).sort().join('.'), sev: 'err', t: `${atr.length} cobrança${atr.length > 1 ? 's' : ''} sem retorno no prazo`, s: 'Passou a data de retorno combinada na conversa.', go: 'conversas', pf: 'cobrancas' });
     return A;
   };
 
