@@ -114,7 +114,7 @@
         else if (idPrincipal && p.principal !== idPrincipal) { /* vínculo marcado abaixo */ }
         const patch = {}, itens = [];
         if (r.reclamante && norm(r.reclamante) !== norm(p.parte)) { patch.parte_contraria = r.reclamante; itens.push(['Reclamante', p.parte || '–', r.reclamante]); }
-        if (p.polo !== 'passivo') { Object.assign(patch, { polo: 'passivo', chance_recuperacao: null }); itens.push(['Polo', p.polo === 'ativo' ? 'Vulp Air autora' : 'A revisar', 'Vulp Air ré']); }
+        if (p.polo !== 'passivo') { Object.assign(patch, { polo: 'passivo', chance_recuperacao: null }); itens.push(['Polo', p.polo === 'ativo' ? 'Vulp Air autora' : p.polo === 'interessado' ? 'Vulp Air interessada' : 'A revisar', 'Vulp Air ré']); }
         if (r.risco && (r.risco !== p.prog || p.progAuto || p.polo !== 'passivo')) { Object.assign(patch, { prognostico: r.risco, prognostico_por_regra: false }); itens.push(['Risco', ROT[p.prog || ''], ROT[r.risco]]); }
         if (principal) {
           const causa = p.causaCorr || p.causa || 0;

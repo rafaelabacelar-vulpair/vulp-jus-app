@@ -115,7 +115,7 @@
   const palavras = s => chaveDe(s).split(' ').filter(w => w.length >= 2 && !VAZIAS.has(w));
   function candidatos(a, lista) {
     const pa = palavras(a.devedor);
-    return lista.filter(p => p.polo !== 'passivo').map(p => {
+    return lista.filter(p => p.polo !== 'passivo' && p.polo !== 'interessado').map(p => {
       const doc = dig(p.doc);
       let nota = 0, motivo = '';
       if (doc && a.docs.includes(doc)) { nota = 100; motivo = 'CNPJ/CPF'; }
