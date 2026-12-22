@@ -45,7 +45,7 @@ function procDoBanco(r) {
   const progBase = r.polo === 'ativo' ? (r.chance_recuperacao || '') : (r.prognostico_por_regra ? '' : (r.prognostico || ''));
   return {
     id: r.id, numero: r.numero_cnj + (r.incidente ? ' · ' + r.incidente : ''), parte: limpar(r.parte_contraria), papel: r.papel_origem || '',
-    polo: r.polo || 'revisar', acao: r.acao || r.classe || '', distribuicao: dia(r.distribuido_em), obs: limpar(r.fase).replace(/^fase\s*:\s*/i, '').replace(/^./, c => c.toUpperCase()),
+    polo: r.polo || 'revisar', acao: r.acao || r.classe || '', classe: r.classe || '', distribuicao: dia(r.distribuido_em), obs: limpar(r.fase).replace(/^fase\s*:\s*/i, '').replace(/^./, c => c.toUpperCase()),
     indice: r.indice || '', original: +r.valor_original || 0, envolvido: +r.valor_envolvido || 0, provisaoAstrea: +r.valor_debito_multa || 0,
     causa: +r.valor_causa || 0, causaCorr: +r.valor_causa_corrigido || 0, condenacao: +r.valor_condenacao || 0, condData: dia(r.data_base_condenacao),
     baseData: dia(r.data_base) || dia(r.distribuido_em), resultado: r.resultado || '',
