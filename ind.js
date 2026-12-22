@@ -77,9 +77,9 @@
           ${linhaC('Remoto', 'grande chance de a Vulp ganhar · sem provisão', t.rem, nP('remoto'), 'prog:remoto', 'passivo', '#176b42')}
           ${linhaC('Sem prognóstico', 'a classificar', t.sem, t.semN, 'prog:sem', 'passivo', '#a9bcc3')}</div></div>
         <div class="card"><h3>Ativa · Vulp autora <span class="mini" style="font-weight:400">o que pode entrar</span></h3><div class="list">
-          ${linhaC('Provável', 'recuperação total provável', t.aProv, t.aN.provavel, 'prog:provavel;tit:Vulp Air', 'ativo', '#176b42')}
-          ${linhaC('Possível', '1 a 50% de chance de reverter', t.aPoss, t.aN.possivel, 'prog:possivel;tit:Vulp Air', 'ativo', '#e0a100')}
-          ${linhaC('Remoto', 'recuperação improvável · grande chance de perder', t.aRem, t.aN.remoto, 'prog:remoto;tit:Vulp Air', 'ativo', '#a9bcc3')}
+          ${linhaC('Provável', 'recuperação integral · provisionamento ativo', t.aProv, t.aN.provavel, 'prog:provavel;tit:Vulp Air', 'ativo', '#176b42')}
+          ${linhaC('Possível', 'recuperação parcial', t.aPoss, t.aN.possivel, 'prog:possivel;tit:Vulp Air', 'ativo', '#e0a100')}
+          ${linhaC('Remoto', 'pequena chance de recuperar', t.aRem, t.aN.remoto, 'prog:remoto;tit:Vulp Air', 'ativo', '#a9bcc3')}
           ${linhaC('Sem classificação', 'a classificar', t.aSem, t.aSemN, 'prog:sem;tit:Vulp Air', 'ativo', '#d3dde1')}</div>
           <p class="mini" style="margin:8px 0 0">Sem os créditos da Cristina (${mi(t.recC)}), que ficam fora do balanço da Vulp.</p></div>
       </div></section>`;
