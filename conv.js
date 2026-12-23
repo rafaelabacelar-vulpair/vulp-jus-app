@@ -117,11 +117,11 @@
       <div class="card" style="padding:2px 20px">${C.ok ? C.lista({ filtro: f }) : '<div class="skel" style="height:120px;margin:16px 0"></div>'}</div>`;
   };
   // Avisos para o sino
-  C.avisos = () => {
-    const A = []; const n = C.novas();
-    if (n) A.push({ id: 'conv-' + n + '-' + (C.msgs[C.msgs.length - 1]?.id || ''), sev: 'warn', t: `${n} mensage${n > 1 ? 'ns' : 'm'} nova${n > 1 ? 's' : ''} nas conversas`, s: 'Entre o jurídico e os escritórios.', go: 'conversas', pf: 'novas' });
-    const atr = C.cobrancas().filter(m => m.retorno < hoje());
-    if (atr.length) A.push({ id: 'conv-atr-' + atr.map(m => m.id).sort().join('.'), sev: 'err', t: `${atr.length} cobrança${atr.length > 1 ? 's' : ''} sem retorno no prazo`, s: 'Passou a data de retorno combinada na conversa.', go: 'conversas', pf: 'cobrancas' });
+  C.avisos = (viv = (t, l) => l, it = () => undefined) => {
+    const A = []; const nv = viv('conv', C.msgs.filter(m => m.at > (C.lidas[m.proc] || 0) && m.by !== eu() && byId(m.proc))); const n = nv.length;
+    if (n) A.push({ id: 'conv-' + n + '-' + (C.msgs[C.msgs.length - 1]?.id || ''), sev: 'warn', t: `${n} mensage${n > 1 ? 'ns' : 'm'} nova${n > 1 ? 's' : ''} nas conversas`, s: 'Entre o jurídico e os escritórios.', it: it('conv', nv), go: 'conversas', pf: 'novas' });
+    const atr = viv('conv-atr', C.cobrancas().filter(m => m.retorno < hoje()));
+    if (atr.length) A.push({ id: 'conv-atr-' + atr.map(m => m.id).sort().join('.'), sev: 'err', t: `${atr.length} cobrança${atr.length > 1 ? 's' : ''} sem retorno no prazo`, s: 'Passou a data de retorno combinada na conversa.', it: it('conv-atr', atr), go: 'conversas', pf: 'cobrancas' });
     return A;
   };
 
